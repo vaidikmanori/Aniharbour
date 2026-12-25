@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Aniharbour</string>
+    <string name="welcome_title">Welcome to %1$s</string>
+</resources>

@@ -1,0 +1,150 @@
+package io.github.bl1eaker.aniworld.ui
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import io.github.bl1eaker.aniworld.*
+
+internal fun LazyListScope.catalogue(
+    browse: BrowseState,
+    editQuery: (String) -> Unit,
+    search: () -> Unit,
+    openTitle: (AnimeTitle) -> Unit,
+    openSeason: (AnimeSeason) -> Unit,
+    backToResults: () -> Unit,
+    chooseEpisode: (AnimeEpisode) -> Unit,
+    checkEpisodes: (Set<String>) -> Unit,
+) {
+    if (browse.title == null) {
+        item { SearchPanel(browse, editQuery, search) }
+    } else {
+        item {
+            TextButton(onClick = backToResults) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, null)
+                Spacer(Modifier.width(8.dp))
+                Text("Search results")
+            }
+        }
+        item { Text(browse.title.name, style = MaterialTheme.typography.headlineSmall) }
+        item {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(browse.seasons, key = { it.url }) { season ->
+                    FilterChip(selected = season == browse.season,
+                        onClick = { if (season != browse.season || browse.message.isNotBlank()) openSeason(season) },
+                        label = { Text(season.label) })
+                }
+            }
+        }
+    }
+    if (browse.busy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+    if (browse.message.isNotBlank()) item {
+        Text(browse.message, color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    }
+    if (browse.title == null) {
+        items(browse.results, key = { it.url }) { title ->
+            Surface(onClick = { openTitle(title) }, shape = panelShape) {
+                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(title.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null,
+                        tint = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+    } else if (browse.episodes.isNotEmpty()) {
+        val checked = browse.checkedUrls
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("${browse.episodes.size} videos", Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium)
+                val all = checked.size == browse.episodes.size
+                TextButton(onClick = {
+                    checkEpisodes(if (all) emptySet() else browse.episodes.mapTo(mutableSetOf()) { it.url })
+                }) { Text(if (all) "Clear all" else "Select all") }
+            }
+            if (checked.isEmpty()) Text("Tap a title for one video or check several to download together.",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        items(browse.episodes, key = { it.url }) { episode ->
+            val selected = episode.url in checked
+            val toggle = { checkEpisodes(if (selected) checked - episode.url else checked + episode.url) }
+            Surface(
+                onClick = { if (checked.isEmpty()) chooseEpisode(episode) else toggle() },
+                shape = panelShape,
+                color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+            ) {
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(episode.label, Modifier.weight(1f).padding(vertical = 8.dp),
+                        style = MaterialTheme.typography.titleSmall)
+                    Checkbox(checked = selected, onCheckedChange = { toggle() },
+                        modifier = Modifier.semantics { contentDescription = "Select ${episode.label}" })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SourcePicker(selected: CatalogueSource, switchSource: (CatalogueSource) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        CatalogueSource.entries.forEach { source ->
+            FilterChip(selected = source == selected, onClick = { switchSource(source) },
+                label = { Text(source.label) })
+        }
+    }
+    if (selected == CatalogueSource.ANILIGHT) {
+        Text("Experimental · Search uses AniList. Open a release to check availability on AniLight.",
+            Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun SearchPanel(browse: BrowseState, editQuery: (String) -> Unit, search: () -> Unit) {
+    val focus = LocalFocusManager.current
+    val enabled = !browse.busy && browse.query.trim().length >= 2
+    val submit = {
+        focus.clearFocus()
+        if (enabled) search()
+    }
+    Surface(shape = panelShape, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            SectionTitle("Find an anime", Icons.Default.Search)
+            OutlinedTextField(
+                value = browse.query, onValueChange = editQuery,
+                label = { Text("Anime title") }, singleLine = true,
+                placeholder = { Text("Try Bakuman or Neon") },
+                modifier = Modifier.fillMaxWidth(), shape = panelShape,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { submit() }),
+                trailingIcon = {
+                    if (browse.query.isNotEmpty()) IconButton(onClick = { editQuery("") }) {
+                        Icon(Icons.Default.Close, "Clear search")
+                    }
+                },
+            )
+            Button(onClick = submit, enabled = enabled, modifier = actionSize, shape = panelShape) {
+                Text("Search titles")
+            }
+        }
+    }
+}

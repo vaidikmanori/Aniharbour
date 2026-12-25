@@ -1,0 +1,16 @@
+.gradle/
+.kotlin/
+**/build/
+local.properties
+.idea/
+*.iml
+*.jks
+*.keystore
+*.p12
+*.pfx
+
+# Local notes and tooling
+/docs/steering/
+AGENTS.md
+.agents/
+.codex/
