@@ -8,6 +8,8 @@ local.properties
 *.keystore
 *.p12
 *.pfx
+/keys/
+/app/release/
 
 # Local notes and tooling
 /docs/steering/

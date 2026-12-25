@@ -58,6 +58,12 @@ The app uses Kotlin, Jetpack Compose, and Media3. Open the project root in Andro
 
 On Windows, use `gradlew.bat` in place of `./gradlew`. The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. To install it on a connected test device with USB debugging enabled, run `./gradlew :app:installDebug`.
 
+### Signed release APK
+
+In Android Studio, choose **Build → Generate Signed Bundle / APK → APK**, select the `app` module and your signing key, then choose **release → Create**. The wizard supplies the signing details directly. Use **Locate** in the build notification to find the APK.
+
+For command-line builds, set `ANIWORLD_RELEASE_STORE_FILE`, `ANIWORLD_RELEASE_STORE_PASSWORD`, `ANIWORLD_RELEASE_KEY_ALIAS` and `ANIWORLD_RELEASE_KEY_PASSWORD` in your shell. Run `./gradlew :app:assembleRelease` to produce `app/build/outputs/apk/release/app-release.apk`. Keep the keystore and passwords private and use the same key for future updates.
+
 ### Tests and lint
 
 ```sh

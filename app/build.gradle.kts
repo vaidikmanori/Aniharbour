@@ -4,12 +4,19 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose") version "2.0.21"
 }
 
+// Android Studio's signed APK wizard passes a complete signing override to AGP.
+// Let AGP apply and validate that key, even if a CLI keystore is also configured.
+val studioSigningReady = listOf("store.file", "store.password", "key.alias", "key.password").all {
+    !providers.gradleProperty("android.injected.signing.$it").orNull.isNullOrBlank()
+}
+
 val releaseStorePath = providers.environmentVariable("ANIWORLD_RELEASE_STORE_FILE").orNull
 val releaseStorePassword = providers.environmentVariable("ANIWORLD_RELEASE_STORE_PASSWORD").orNull
 val releaseKeyAlias = providers.environmentVariable("ANIWORLD_RELEASE_KEY_ALIAS").orNull
 val releaseKeyPassword = providers.environmentVariable("ANIWORLD_RELEASE_KEY_PASSWORD").orNull
-val releaseSigningReady = listOf(releaseStorePath, releaseStorePassword,
+val environmentSigningReady = listOf(releaseStorePath, releaseStorePassword,
     releaseKeyAlias, releaseKeyPassword).all { !it.isNullOrBlank() }
+val environmentStore = if (!studioSigningReady && environmentSigningReady) file(releaseStorePath!!) else null
 
 android {
     namespace = "io.github.bl1eaker.aniworld"
@@ -23,10 +30,10 @@ android {
         versionName = "0.1.0"
     }
 
-    if (releaseSigningReady) {
+    if (environmentStore != null) {
         signingConfigs {
             create("release") {
-                storeFile = file(releaseStorePath!!)
+                storeFile = environmentStore
                 storePassword = releaseStorePassword
                 keyAlias = releaseKeyAlias
                 keyPassword = releaseKeyPassword
@@ -49,13 +56,17 @@ android {
     }
 }
 
-tasks.matching { it.name == "preReleaseBuild" }.configureEach {
-    doFirst {
-        check(releaseSigningReady) {
-            "Set all four ANIWORLD_RELEASE_* environment variables before building a release APK."
-        }
-        check(project.file(releaseStorePath!!).isFile) {
-            "ANIWORLD_RELEASE_STORE_FILE must point to an existing keystore."
+if (!studioSigningReady) {
+    tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+        val keystore = environmentStore
+        doFirst {
+            checkNotNull(keystore) {
+                "Use Android Studio's Generate Signed Bundle / APK wizard or set all four " +
+                    "ANIWORLD_RELEASE_* environment variables."
+            }
+            check(keystore.isFile) {
+                "ANIWORLD_RELEASE_STORE_FILE must point to an existing keystore."
+            }
         }
     }
 }
