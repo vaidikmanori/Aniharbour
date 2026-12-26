@@ -48,7 +48,7 @@ internal fun AniharbourScreen(
     editQuery: (String) -> Unit,
     search: () -> Unit,
     switchSource: (CatalogueSource) -> Unit,
-    openTitle: (AnimeTitle) -> Unit,
+    openTitle: (CatalogueResult) -> Unit,
     openSeason: (AnimeSeason) -> Unit,
     backToResults: () -> Unit,
     chooseEpisode: (AnimeEpisode) -> Unit,
@@ -66,6 +66,7 @@ internal fun AniharbourScreen(
     loadThumbnail: suspend (Uri) -> android.graphics.Bitmap?,
     parallel: Boolean,
     setParallel: (Boolean) -> Unit,
+    setUnifiedSearch: (Boolean) -> Unit,
 ) {
     val appName = stringResource(R.string.app_name)
     val drawer = rememberDrawerState(DrawerValue.Closed)
@@ -128,7 +129,7 @@ internal fun AniharbourScreen(
                 contentAlignment = Alignment.TopCenter) {
                 destinationState.SaveableStateProvider(destination) {
                     when (destination) {
-                        SETTINGS -> SettingsScreen(parallel, setParallel)
+                        SETTINGS -> SettingsScreen(parallel, setParallel, browse.unifiedSearch, setUnifiedSearch)
                         DOWNLOADER -> DownloaderScreen(
                             lookup, browse, downloads, edit, find, select,
                             editQuery, search, switchSource, openTitle, openSeason, backToResults,

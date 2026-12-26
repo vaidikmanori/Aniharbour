@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,7 +38,7 @@ class SavedVideoRecovery(context: Context, private val queue: DownloadQueue) {
     fun connect(tree: Uri) = scan(tree, persistGrant = true)
 
     fun refresh() {
-        val tree = preferences.getString("tree", null)?.let(Uri::parse) ?: return
+        val tree = preferences.getString("tree", null)?.toUri() ?: return
         scan(tree, persistGrant = false)
     }
 
@@ -56,7 +58,9 @@ class SavedVideoRecovery(context: Context, private val queue: DownloadQueue) {
                     } catch (_: SecurityException) {
                         app.contentResolver.takePersistableUriPermission(tree, read)
                     }
-                    if (!preferences.edit().putString("tree", tree.toString()).commit()) {
+                    val editor = preferences.edit()
+                    editor.putString("tree", tree.toString())
+                    if (!editor.commit()) {
                         throw IOException("Could not remember the selected folder.")
                     }
                 }
@@ -73,7 +77,7 @@ class SavedVideoRecovery(context: Context, private val queue: DownloadQueue) {
             } catch (error: Exception) {
                 val permissionLost = error is SecurityException && !persistGrant
                 if (permissionLost) {
-                    preferences.edit().remove("tree").apply()
+                    preferences.edit { remove("tree") }
                     queue.reconcileRecovered(emptyList())
                 }
                 mutableState.value = RecoveryState(

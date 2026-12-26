@@ -13,6 +13,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.core.content.edit
 import androidx.lifecycle.viewmodel.compose.viewModel
 
 class MainActivity : ComponentActivity() {
@@ -26,8 +27,11 @@ class MainActivity : ComponentActivity() {
         val chooseDownloadFolder = registerForActivityResult(
             ActivityResultContracts.OpenDocumentTree(),
         ) { uri -> uri?.let(recovery::connect) }
+        val settings = getSharedPreferences("browse_settings", MODE_PRIVATE)
         setContent {
-            val model: DownloadViewModel = viewModel()
+            val model = viewModel {
+                DownloadViewModel(settings.getBoolean("unified_search", false))
+            }
             val lookup by model.state.collectAsState()
             val browse by model.browse.collectAsState()
             val downloads by queue.entries.collectAsState()
@@ -42,6 +46,10 @@ class MainActivity : ComponentActivity() {
                     ::shareVideo, ::deleteVideo,
                     { chooseDownloadFolder.launch(null) }, recovery::refresh, thumbnails::load,
                     parallel, queue::setParallelDownloads,
+                    setUnifiedSearch = { enabled ->
+                        settings.edit { putBoolean("unified_search", enabled) }
+                        model.setUnifiedSearch(enabled)
+                    },
                 )
             }
         }

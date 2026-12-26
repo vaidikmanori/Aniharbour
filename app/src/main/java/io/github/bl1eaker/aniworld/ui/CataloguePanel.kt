@@ -26,7 +26,7 @@ internal fun LazyListScope.catalogue(
     browse: BrowseState,
     editQuery: (String) -> Unit,
     search: () -> Unit,
-    openTitle: (AnimeTitle) -> Unit,
+    openTitle: (CatalogueResult) -> Unit,
     openSeason: (AnimeSeason) -> Unit,
     backToResults: () -> Unit,
     chooseEpisode: (AnimeEpisode) -> Unit,
@@ -42,7 +42,12 @@ internal fun LazyListScope.catalogue(
                 Text("Search results")
             }
         }
-        item { Text(browse.title.name, style = MaterialTheme.typography.headlineSmall) }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(browse.title.name, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+                if (browse.unifiedSearch) SourceBadge(browse.source)
+            }
+        }
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(browse.seasons, key = { it.url }) { season ->
@@ -53,16 +58,23 @@ internal fun LazyListScope.catalogue(
             }
         }
     }
-    if (browse.busy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-    if (browse.message.isNotBlank()) item {
-        Text(browse.message, color = MaterialTheme.colorScheme.error,
+    val busy = if (browse.title == null) browse.results.busy else browse.busy
+    val message = if (browse.title == null) browse.results.message else browse.message
+    if (busy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+    if (message.isNotBlank()) item {
+        Text(message, color = MaterialTheme.colorScheme.error,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     }
     if (browse.title == null) {
-        items(browse.results, key = { it.url }) { title ->
-            Surface(onClick = { openTitle(title) }, shape = panelShape) {
+        items(browse.results.items, key = { "${it.source}:${it.title.url}" }) { result ->
+            Surface(onClick = { openTitle(result) }, shape = panelShape) {
                 Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(title.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    Text(result.title.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    if (browse.unifiedSearch) {
+                        Spacer(Modifier.width(12.dp))
+                        SourceBadge(result.source)
+                        Spacer(Modifier.width(4.dp))
+                    }
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null,
                         tint = MaterialTheme.colorScheme.primary)
                 }
@@ -103,6 +115,20 @@ internal fun LazyListScope.catalogue(
 }
 
 @Composable
+private fun SourceBadge(source: CatalogueSource) {
+    val colors = MaterialTheme.colorScheme
+    val world = source == CatalogueSource.ANIWORLD
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = if (world) colors.primaryContainer else colors.tertiaryContainer,
+        contentColor = if (world) colors.onPrimaryContainer else colors.onTertiaryContainer,
+    ) {
+        Text(source.label, Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+@Composable
 internal fun SourcePicker(selected: CatalogueSource, switchSource: (CatalogueSource) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -121,7 +147,7 @@ internal fun SourcePicker(selected: CatalogueSource, switchSource: (CatalogueSou
 @Composable
 private fun SearchPanel(browse: BrowseState, editQuery: (String) -> Unit, search: () -> Unit) {
     val focus = LocalFocusManager.current
-    val enabled = !browse.busy && browse.query.trim().length >= 2
+    val enabled = !browse.results.busy && browse.query.trim().length in 2..100
     val submit = {
         focus.clearFocus()
         if (enabled) search()
@@ -143,7 +169,11 @@ private fun SearchPanel(browse: BrowseState, editQuery: (String) -> Unit, search
                 },
             )
             Button(onClick = submit, enabled = enabled, modifier = actionSize, shape = panelShape) {
-                Text("Search titles")
+                Text(if (browse.unifiedSearch) "Search AniWorld and AniLight" else "Search titles")
+            }
+            if (browse.unifiedSearch) {
+                Text("AniLight (experimental) uses AniList for search. Open an AniLight result to check availability.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

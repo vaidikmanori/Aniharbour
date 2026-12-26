@@ -12,7 +12,6 @@ import java.io.ByteArrayOutputStream
 import java.net.URI
 import java.util.Base64
 import javax.net.ssl.HttpsURLConnection
-import kotlin.coroutines.coroutineContext
 
 enum class EpisodeLanguage(val siteId: String, val label: String, val description: String) {
     DEUTSCH_SUB("3", "Deutsch Sub", "Japanese audio · German subtitles"),
@@ -130,9 +129,9 @@ class EpisodeRepository(private val loadPage: ((String) -> Pair<String, String>)
             SourceAddress.normalize(match.groupValues[1], pageUrl)?.let { return it }
         }
         return Regex("""https?://[^\s'"<>]+?\.m3u8[^\s'"<>]*""")
-            .findAll(html).mapNotNull {
+            .findAll(html).firstNotNullOfOrNull {
                 SourceAddress.normalize(it.value, pageUrl)
-            }.firstOrNull()
+            }
     }
 
     private fun decodeVoe(encoded: String): String? = runCatching {

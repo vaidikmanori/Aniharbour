@@ -5,6 +5,8 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -19,6 +21,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.util.UUID
+import kotlin.time.Duration.Companion.seconds
 
 enum class DownloadPhase { QUEUED, RUNNING, INTERRUPTED, FAILED, COMPLETED, CANCELLED }
 enum class DownloadKind { EPISODE, DIRECT }
@@ -76,21 +79,21 @@ internal fun mergeRecoveredEntries(
 ): List<DownloadEntry> {
     val appEntries = current.filterNot { it.imported }
     val prior = current.filter { it.imported }.associateBy { it.savedUri }
-    val recovered = videos.filterNot { it.folder to it.name in knownFiles }.map { video ->
-        prior[video.uri] ?: DownloadEntry(
-            id = UUID.randomUUID().toString(), label = video.name,
-            kind = if (video.folder == "AniWorld/Other") DownloadKind.DIRECT else DownloadKind.EPISODE,
+    val recovered = videos.mapNotNull { (uri, name, folder) ->
+        if (folder to name in knownFiles) return@mapNotNull null
+        prior[uri] ?: DownloadEntry(
+            id = UUID.randomUUID().toString(), label = name,
+            kind = if (folder == "AniWorld/Other") DownloadKind.DIRECT else DownloadKind.EPISODE,
             phase = DownloadPhase.COMPLETED, message = "Recovered from Movies/AniWorld.",
-            savedUri = video.uri, fileName = video.name,
-            folder = video.folder, imported = true,
+            savedUri = uri, fileName = name, folder = folder, imported = true,
         )
     }
     return appEntries + recovered
 }
 
 /** The app's durable queue. Provider redirects and resolved media URLs are never serialized. */
-class DownloadQueue private constructor(context: Context) {
-    private val app = context.applicationContext
+class DownloadQueue private constructor(app: Context) {
+    private val resolver = app.contentResolver
     private val preferences = app.getSharedPreferences("download_queue", Context.MODE_PRIVATE)
     private val manager = app.getSystemService(DownloadManager::class.java)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -100,7 +103,7 @@ class DownloadQueue private constructor(context: Context) {
     val parallelDownloads = mutableParallel.asStateFlow()
 
     fun setParallelDownloads(enabled: Boolean) {
-        preferences.edit().putBoolean("parallel_downloads", enabled).apply()
+        preferences.edit { putBoolean("parallel_downloads", enabled) }
         mutableParallel.value = enabled
     }
 
@@ -114,7 +117,7 @@ class DownloadQueue private constructor(context: Context) {
                 .collectLatest { active ->
                     while (active) {
                         runCatching { refreshDirect() }
-                        delay(2_000)
+                        delay(2.seconds)
                     }
                 }
         }
@@ -220,11 +223,11 @@ class DownloadQueue private constructor(context: Context) {
         val entry = get(id) ?: return false
         if (entry.phase != DownloadPhase.COMPLETED || entry.savedUri == null) return false
         val removed = if (entry.imported) {
-            DocumentsContract.deleteDocument(app.contentResolver, Uri.parse(entry.savedUri))
+            DocumentsContract.deleteDocument(resolver, entry.savedUri.toUri())
         } else if (entry.managerId != null) {
             manager.remove(entry.managerId) > 0
         } else {
-            app.contentResolver.delete(Uri.parse(entry.savedUri), null, null) > 0
+            resolver.delete(entry.savedUri.toUri(), null, null) > 0
         }
         if (removed) replace(mutableEntries.value.filterNot { it.id == id })
         return removed
@@ -238,7 +241,7 @@ class DownloadQueue private constructor(context: Context) {
             .mapNotNull { entry ->
                 val actualName = entry.savedUri?.let { saved ->
                     runCatching {
-                        app.contentResolver.query(Uri.parse(saved),
+                        resolver.query(saved.toUri(),
                             arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
                             if (it.moveToFirst()) it.getString(0) else null
                         }
@@ -331,7 +334,10 @@ class DownloadQueue private constructor(context: Context) {
                 if (entry.imported) put("imported", true)
             })
         }
-        if (!preferences.edit().putString("entries", array.toString()).commit()) {
+        // Do not publish the new queue state if the synchronous write failed.
+        val editor = preferences.edit()
+        editor.putString("entries", array.toString())
+        if (!editor.commit()) {
             throw IOException("Could not save the download queue.")
         }
     }
@@ -344,7 +350,7 @@ class DownloadQueue private constructor(context: Context) {
     companion object {
         @Volatile private var instance: DownloadQueue? = null
         fun get(context: Context): DownloadQueue = instance ?: synchronized(this) {
-            instance ?: DownloadQueue(context).also { instance = it }
+            instance ?: DownloadQueue(context.applicationContext).also { instance = it }
         }
     }
 }

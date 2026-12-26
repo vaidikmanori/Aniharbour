@@ -1,0 +1,19 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Cat in profile. The eye and inner ear show the launcher's background colour. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M39,54 Q31,53 29,46 L34,43 Q35,39 39,36 L39,26 Q44,28 48,33 L52,33 Q55,27 60,23 Q65,31 65,40 Q68,46 66,50 Q51,48 39,54 Z
+            M37,43 Q40,38 46,40 Q44,46 37,43 Z
+            M55,34 Q56,31 59,29 Q61,32 61,37 Z" />
+    <!-- Scarf and windblown end, separated from the coat by transparent gaps. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M36,59 Q48,51 65,53 L68,60 Q53,59 39,66 Z
+            M69,54 C74,55 76,48 83,50 L80,54 L84,57 C78,56 76,62 71,59 Z
+            M42,68 Q52,63 64,63 Q71,68 73,76 Q57,90 43,81 Z" />
+</vector>

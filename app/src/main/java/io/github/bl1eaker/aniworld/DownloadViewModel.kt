@@ -20,7 +20,7 @@ data class BrowseState(
     val query: String = "",
     val busy: Boolean = false,
     val message: String = "",
-    val results: List<AnimeTitle> = emptyList(),
+    val results: SearchResults = SearchResults(),
     val title: AnimeTitle? = null,
     val seasons: List<AnimeSeason> = emptyList(),
     val season: AnimeSeason? = null,
@@ -28,8 +28,17 @@ data class BrowseState(
     val selectedEpisode: AnimeEpisode? = null,
     val checkedUrls: Set<String> = emptySet(),
     val source: CatalogueSource = CatalogueSource.ANIWORLD,
+    val unifiedSearch: Boolean = false,
 ) {
+    val searchSources get() = if (unifiedSearch) CatalogueSource.entries else listOf(source)
+
     fun forSource(next: CatalogueSource) = BrowseState(query = query, source = next)
+
+    fun open(result: CatalogueResult) = copy(
+        source = result.source, title = result.title, busy = true, message = "",
+        seasons = emptyList(), season = null, episodes = emptyList(),
+        selectedEpisode = null, checkedUrls = emptySet(),
+    )
 
     fun batchLanguages() = source.languages.filter { language ->
         episodes.any { it.url in checkedUrls && it.languages?.contains(language) != false }
@@ -40,65 +49,70 @@ data class BrowseState(
     )
 }
 
-class DownloadViewModel : ViewModel() {
+class DownloadViewModel(unifiedSearch: Boolean = false) : ViewModel() {
     private val aniWorld = CatalogueRepository()
     private val aniLight = AniLightRepository()
-    private val catalogue: AnimeCatalogue
-        get() = when (mutableBrowse.value.source) {
-            CatalogueSource.ANIWORLD -> aniWorld
-            CatalogueSource.ANILIGHT -> aniLight
-        }
+    private fun catalogue(source: CatalogueSource): AnimeCatalogue = when (source) {
+        CatalogueSource.ANIWORLD -> aniWorld
+        CatalogueSource.ANILIGHT -> aniLight
+    }
+    private var searchJob: Job? = null
     private var browseJob: Job? = null
     private var lookupJob: Job? = null
     // Keep a pasted link in memory while a catalogue episode uses the language dialog.
     private var linkDraft = ""
     private val mutableState = MutableStateFlow(LookupState())
     val state = mutableState.asStateFlow()
-    private val mutableBrowse = MutableStateFlow(BrowseState())
+    private val mutableBrowse = MutableStateFlow(BrowseState(unifiedSearch = unifiedSearch))
     val browse = mutableBrowse.asStateFlow()
 
     fun editQuery(value: String) {
+        val state = mutableBrowse.value
+        searchJob?.cancel()
         browseJob?.cancel()
-        mutableBrowse.value = BrowseState(query = value, source = mutableBrowse.value.source)
+        mutableBrowse.value = BrowseState(query = value, source = state.source, unifiedSearch = state.unifiedSearch)
     }
 
     fun switchSource(source: CatalogueSource) {
         val previous = mutableBrowse.value
         if (previous.source == source) return
+        changeSearchMode(previous.forSource(source))
+    }
+
+    fun setUnifiedSearch(enabled: Boolean) {
+        val previous = mutableBrowse.value
+        if (previous.unifiedSearch == enabled) return
+        changeSearchMode(previous.forSource(previous.source).copy(unifiedSearch = enabled))
+    }
+
+    private fun changeSearchMode(next: BrowseState) {
+        searchJob?.cancel()
         browseJob?.cancel()
-        if (previous.selectedEpisode != null) changeEpisode()
-        mutableBrowse.value = previous.forSource(source)
-        if (previous.query.trim().length in 2..100) search()
+        if (mutableBrowse.value.selectedEpisode != null) changeEpisode()
+        mutableBrowse.value = next
+        if (next.query.trim().length in 2..100) search()
     }
 
     fun search() {
-        val state = mutableBrowse.value
-        val request = state.forSource(state.source)
-        val repository = catalogue
-        browseJob?.cancel()
-        mutableBrowse.value = request.copy(busy = true)
-        browseJob = viewModelScope.launch {
-            try {
-                val results = repository.search(request.query)
-                mutableBrowse.value = request.copy(results = results,
-                    message = if (results.isEmpty()) "No titles found. Try another name." else "")
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                mutableBrowse.value = request.copy(message = error.userMessage())
+        val request = mutableBrowse.value
+        searchJob?.cancel()
+        mutableBrowse.value = request.copy(results = SearchResults(busy = true))
+        searchJob = viewModelScope.launch {
+            searchCatalogues(request.query, request.searchSources, ::catalogue).collect { results ->
+                // A second source may return after the user opened a title from the first.
+                mutableBrowse.value = mutableBrowse.value.copy(results = results)
             }
         }
     }
 
-    fun openTitle(title: AnimeTitle) {
+    fun openTitle(result: CatalogueResult) {
         val previous = mutableBrowse.value
+        if (result !in previous.results.items) return
         browseJob?.cancel()
-        mutableBrowse.value = previous.copy(busy = true, message = "", title = title,
-            seasons = emptyList(), season = null, episodes = emptyList(),
-            selectedEpisode = null, checkedUrls = emptySet())
+        mutableBrowse.value = previous.open(result)
         browseJob = viewModelScope.launch {
             try {
-                val detail = catalogue.title(title)
+                val detail = catalogue(result.source).title(result.title)
                 mutableBrowse.value = mutableBrowse.value.copy(busy = false,
                     title = detail.title, seasons = detail.seasons)
                 detail.seasons.firstOrNull()?.let(::openSeason)
@@ -117,7 +131,7 @@ class DownloadViewModel : ViewModel() {
             season = season, episodes = emptyList(), selectedEpisode = null, checkedUrls = emptySet())
         browseJob = viewModelScope.launch {
             try {
-                val episodes = catalogue.episodes(season)
+                val episodes = catalogue(mutableBrowse.value.source).episodes(season)
                 mutableBrowse.value = mutableBrowse.value.copy(busy = false, episodes = episodes,
                     message = if (episodes.isEmpty()) "No episodes found in this season." else "")
             } catch (error: CancellationException) {

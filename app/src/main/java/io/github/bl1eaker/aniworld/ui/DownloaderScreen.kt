@@ -43,7 +43,7 @@ internal fun DownloaderScreen(
     editQuery: (String) -> Unit,
     search: () -> Unit,
     switchSource: (CatalogueSource) -> Unit,
-    openTitle: (AnimeTitle) -> Unit,
+    openTitle: (CatalogueResult) -> Unit,
     openSeason: (AnimeSeason) -> Unit,
     backToResults: () -> Unit,
     chooseEpisode: (AnimeEpisode) -> Unit,
@@ -61,7 +61,7 @@ internal fun DownloaderScreen(
     val browsing = tab == DownloadTab.Browse
     val pending = downloads.filter { it.phase != DownloadPhase.COMPLETED }
     val active = pending.count { it.phase == DownloadPhase.RUNNING || it.phase == DownloadPhase.QUEUED }
-    val resultsState = key(browse.source) { rememberLazyListState() }
+    val resultsState = key(browse.searchSources) { rememberLazyListState() }
     val seasonState = key(browse.season?.url) { rememberLazyListState() }
     val queueState = rememberLazyListState()
     val linkScroll = rememberScrollState()
@@ -89,7 +89,7 @@ internal fun DownloaderScreen(
         }
         when (tab) {
             DownloadTab.Browse -> {
-                SourcePicker(browse.source) {
+                if (!browse.unifiedSearch) SourcePicker(browse.source) {
                     focus.clearFocus()
                     switchSource(it)
                 }

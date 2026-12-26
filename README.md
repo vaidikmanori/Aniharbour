@@ -10,7 +10,7 @@ I just wanted an Android app that could download videos from AniWorld. It spiral
 
 ## Sources
 
-In **Downloader → Browse**, tap **AniWorld** or **AniLight** to switch sources. Aniharbour repeats your search and clears your episode selections. Downloads already in the queue keep their original source.
+Open **Downloader → Browse** to search AniWorld by default. Tap **AniLight** to switch sources, or turn on [Unified search](#unified-search) to see both in one list.
 
 | Source | How to use it | Available versions |
 | --- | --- | --- |
@@ -19,6 +19,21 @@ In **Downloader → Browse**, tap **AniWorld** or **AniLight** to switch sources
 | **Direct MP4** | Paste an HTTPS URL whose path ends in `.mp4` in **Link**. | The file as provided. |
 
 AniLight's live download and playback flow still needs verification. An AniList search result alone doesn't guarantee that a video is available.
+
+### Unified search
+
+Turn on **Settings → Browse → Unified search**. Aniharbour remembers this setting after you close the app. In **Downloader → Browse**, enter a title once and tap **Search AniWorld and AniLight**.
+
+Results appear as each source responds. If both list the same title, look for the source badge on the right and tap the row you want. For example, the AniWorld result for *Bakuman* opens a season picker, while the AniLight result opens the episodes for that release. If one source fails, you can still open results from the other.
+
+<details>
+  <summary>See both Bakuman results on Android 16</summary>
+  <p align="center">
+    <img src="docs/images/unified-search.png" width="320" alt="Bakuman search results with blue AniWorld and pink AniLight badges on the right">
+  </p>
+</details>
+
+Turn off **Unified search** to bring back the source buttons. Switching sources or changing the layout repeats a valid search and clears episode selections. Downloads already in the queue keep their original source.
 
 ## Download an episode or a season
 
@@ -78,7 +93,7 @@ CHECK_ANILIGHT=1 ./gradlew :app:testDebugUnitTest --tests '*AniLightLiveTest' --
 
 ## Reporting issues
 
-Include your Android version, app version, source, and steps to reproduce the problem. For playback issues, include the episode, language, player, and timestamp. Remove signed media links, session tokens, and personal information from any logs or screenshots.
+Include your Android version, app version, source, and steps to reproduce the problem. For search issues, include the query, whether **Unified search** was on, and which source showed an error. For playback issues, include the episode, language, player, and timestamp. Remove signed media links, session tokens, and personal information from any logs or screenshots.
 
 ## Credits
 

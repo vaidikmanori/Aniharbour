@@ -12,6 +12,7 @@ import android.net.Uri
 import android.os.Environment
 import android.os.IBinder
 import android.provider.MediaStore
+import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.Clock
 import androidx.media3.common.util.UnstableApi
@@ -27,12 +28,14 @@ import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import java.io.File
 import java.io.IOException
 import java.util.UUID
+import kotlin.time.Duration.Companion.seconds
 
 @androidx.annotation.OptIn(UnstableApi::class)
 class VideoDownloadService : Service() {
@@ -58,9 +61,9 @@ class VideoDownloadService : Service() {
             val running = queue.entries.map { entries ->
                 entries.filter { it.phase == DownloadPhase.RUNNING }.map { it.id }
             }.distinctUntilChanged()
-            combine(running, queue.parallelDownloads) { _, _ -> Unit }.collect {
+            combine(running, queue.parallelDownloads) { _, _ ->
                 if (latestStart != 0) schedule()
-            }
+            }.collect()
         }
     }
 
@@ -151,7 +154,7 @@ class VideoDownloadService : Service() {
     }
 
     private fun enqueueDirect(url: String): Long {
-        val request = DownloadManager.Request(Uri.parse(url))
+        val request = DownloadManager.Request(url.toUri())
             .setTitle(getString(R.string.app_name))
             .setMimeType("video/mp4")
             .setDestinationInExternalPublicDir(
@@ -201,7 +204,7 @@ class VideoDownloadService : Service() {
                 if (transformer.getProgress(holder) == Transformer.PROGRESS_STATE_AVAILABLE) {
                     update(id, "Downloading video · ${holder.progress}%", holder.progress)
                 }
-                withTimeoutOrNull(1_000) { finished.await() }
+                withTimeoutOrNull(1.seconds) { finished.await() }
             }
             finished.await()
         } finally {

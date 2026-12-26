@@ -111,9 +111,7 @@ class CatalogueRepository(
             val number = Regex("/staffel-(\\d+)$").find(URI(it).path)?.groupValues?.get(1)
             AnimeSeason(if (number == null) "Movies" else "Season $number", it)
         })).distinctBy { it.url }
-        val available = if (all.isNotEmpty()) all else listOf(
-            AnimeSeason("Season 1", "$titleUrl/staffel-1"),
-        )
+        val available = all.ifEmpty { listOf(AnimeSeason("Season 1", "$titleUrl/staffel-1")) }
         return AnimeDetail(AnimeTitle(name, titleUrl), available)
     }
 

@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -24,6 +25,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 
 @Composable
 internal fun CompletedLibrary(
@@ -33,7 +35,7 @@ internal fun CompletedLibrary(
     loadThumbnail: suspend (Uri) -> android.graphics.Bitmap?,
 ) {
     val sortOptions = listOf("Newest first", "Oldest first", "Name A–Z", "Name Z–A")
-    var sortIndex by rememberSaveable { mutableStateOf(0) }
+    var sortIndex by rememberSaveable { mutableIntStateOf(0) }
     var sortMenuOpen by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<DownloadEntry?>(null) }
     pendingDelete?.let { entry ->
@@ -98,7 +100,7 @@ internal fun CompletedLibrary(
         }
         items(sorted, key = { it.id }) { entry ->
             Surface(shape = panelShape, modifier = Modifier.fillMaxWidth()) {
-                val uri = entry.savedUri?.let(Uri::parse)
+                val uri = entry.savedUri?.toUri()
                 if (uri != null) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically,
