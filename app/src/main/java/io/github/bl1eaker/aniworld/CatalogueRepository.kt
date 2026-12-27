@@ -8,7 +8,7 @@ import java.net.URI
 import java.text.Normalizer
 import java.util.Locale
 
-data class AnimeTitle(val name: String, val url: String)
+data class AnimeTitle(val name: String, val url: String, val posterUrl: String? = null)
 data class AnimeSeason(val label: String, val url: String)
 data class AnimeEpisode(
     val label: String,
@@ -87,7 +87,7 @@ class CatalogueRepository(
             val name = anchor.selectFirst("h1,h2,h3,h4")?.text()?.trim()
                 ?: anchor.attr("title").trim().ifEmpty { anchor.text().trim() }
                     .ifEmpty { anchor.selectFirst("img[alt]")?.attr("alt")?.trim().orEmpty() }
-            name.takeIf { it.isNotBlank() }?.let { AnimeTitle(it, url) }
+            name.takeIf { it.isNotBlank() }?.let { AnimeTitle(it, url, aniWorldPoster(anchor)) }
         }.distinctBy { it.url }
 
     internal fun parseTitle(html: String, pageUrl: String, fallback: AnimeTitle): AnimeDetail {
@@ -112,7 +112,7 @@ class CatalogueRepository(
             AnimeSeason(if (number == null) "Movies" else "Season $number", it)
         })).distinctBy { it.url }
         val available = all.ifEmpty { listOf(AnimeSeason("Season 1", "$titleUrl/staffel-1")) }
-        return AnimeDetail(AnimeTitle(name, titleUrl), available)
+        return AnimeDetail(AnimeTitle(name, titleUrl, titlePoster(doc) ?: fallback.posterUrl), available)
     }
 
     internal fun parseEpisodes(html: String, pageUrl: String): List<AnimeEpisode> {

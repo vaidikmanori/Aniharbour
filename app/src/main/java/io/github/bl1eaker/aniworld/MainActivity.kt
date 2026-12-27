@@ -15,11 +15,13 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.core.content.edit
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.imageLoader
 
 class MainActivity : ComponentActivity() {
     private val queue by lazy { DownloadQueue.get(this) }
     private val thumbnails by lazy { SavedVideoThumbnailLoader(this) }
     private val recovery by lazy { SavedVideoRecovery(this, queue) }
+    private val posterCache by lazy { PosterCache(imageLoader) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -45,7 +47,7 @@ class MainActivity : ComponentActivity() {
                     model::checkEpisodes, ::downloadBatch, ::downloadVideo, ::cancelDownload, ::retryDownload, ::openVideo,
                     ::shareVideo, ::deleteVideo,
                     { chooseDownloadFolder.launch(null) }, recovery::refresh, thumbnails::load,
-                    parallel, queue::setParallelDownloads,
+                    parallel, queue::setParallelDownloads, posterCache,
                     setUnifiedSearch = { enabled ->
                         settings.edit { putBoolean("unified_search", enabled) }
                         model.setUnifiedSearch(enabled)

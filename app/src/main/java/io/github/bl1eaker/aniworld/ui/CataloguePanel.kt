@@ -1,10 +1,12 @@
 package io.github.bl1eaker.aniworld.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -16,10 +18,15 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import io.github.bl1eaker.aniworld.*
 
 internal fun LazyListScope.catalogue(
@@ -68,9 +75,16 @@ internal fun LazyListScope.catalogue(
     if (browse.title == null) {
         items(browse.results.items, key = { "${it.source}:${it.title.url}" }) { result ->
             Surface(onClick = { openTitle(result) }, shape = panelShape) {
-                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(result.title.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                    if (browse.unifiedSearch) {
+                Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Poster(result.title)
+                    Spacer(Modifier.width(12.dp))
+                    val stackBadge = browse.unifiedSearch &&
+                        (LocalConfiguration.current.screenWidthDp < 360 || LocalDensity.current.fontScale > 1.2f)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(result.title.name, style = MaterialTheme.typography.titleMedium)
+                        if (stackBadge) SourceBadge(result.source)
+                    }
+                    if (browse.unifiedSearch && !stackBadge) {
                         Spacer(Modifier.width(12.dp))
                         SourceBadge(result.source)
                         Spacer(Modifier.width(4.dp))
@@ -111,6 +125,19 @@ internal fun LazyListScope.catalogue(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun Poster(title: AnimeTitle) {
+    val colors = MaterialTheme.colorScheme
+    Box(Modifier.size(56.dp, 80.dp).clip(RoundedCornerShape(8.dp)).background(colors.primaryContainer)
+        .clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
+        // The initial stays visible while loading and when a source has no artwork.
+        Text(title.name.take(1).uppercase(), style = MaterialTheme.typography.titleLarge,
+            color = colors.onPrimaryContainer)
+        AsyncImage(model = title, contentDescription = null, contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize())
     }
 }
 

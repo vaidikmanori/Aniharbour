@@ -20,6 +20,12 @@ Open **Downloader → Browse** to search AniWorld by default. Tap **AniLight** t
 
 AniLight's live download and playback flow still needs verification. An AniList search result alone doesn't guarantee that a video is available.
 
+### Search posters
+
+Posters load as you scroll in both separate and unified search. You can open a title immediately, even when the poster is missing or still loading. AniWorld may need an extra title-page request to find the artwork. AniLight uses covers supplied by AniList.
+
+**Settings → Storage → Clear poster cache** removes cached artwork and cover lookups. The cache uses up to 100 MiB of private disk space. Clearing it leaves saved videos and the download queue intact. Searching still requires a connection after restarting the app.
+
 ### Unified search
 
 Turn on **Settings → Browse → Unified search**. Aniharbour remembers this setting after you close the app. In **Downloader → Browse**, enter a title once and tap **Search AniWorld and AniLight**.
@@ -29,7 +35,7 @@ Results appear as each source responds. If both list the same title, look for th
 <details>
   <summary>See both Bakuman results on Android 16</summary>
   <p align="center">
-    <img src="docs/images/unified-search.png" width="320" alt="Bakuman search results with blue AniWorld and pink AniLight badges on the right">
+    <img src="docs/images/unified-search.png" width="320" alt="Bakuman search results with posters on the left and AniWorld and AniLight badges on the right">
   </p>
 </details>
 

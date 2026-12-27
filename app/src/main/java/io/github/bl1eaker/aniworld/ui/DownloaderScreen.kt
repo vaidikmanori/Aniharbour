@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -61,8 +62,9 @@ internal fun DownloaderScreen(
     val browsing = tab == DownloadTab.Browse
     val pending = downloads.filter { it.phase != DownloadPhase.COMPLETED }
     val active = pending.count { it.phase == DownloadPhase.RUNNING || it.phase == DownloadPhase.QUEUED }
-    val resultsState = key(browse.searchSources) { rememberLazyListState() }
-    val seasonState = key(browse.season?.url) { rememberLazyListState() }
+    // Keep each saver in a stable position when returning from Settings and switching sources.
+    val resultsState = rememberSaveable(browse.searchSources, saver = LazyListState.Saver) { LazyListState() }
+    val seasonState = rememberSaveable(browse.season?.url, saver = LazyListState.Saver) { LazyListState() }
     val queueState = rememberLazyListState()
     val linkScroll = rememberScrollState()
     val single = browse.selectedEpisode

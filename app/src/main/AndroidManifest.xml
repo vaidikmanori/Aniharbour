@@ -3,7 +3,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
-    <application android:label="@string/app_name" android:usesCleartextTraffic="false"
+    <application android:name=".AniharbourApplication"
+        android:label="@string/app_name" android:usesCleartextTraffic="false"
         android:icon="@mipmap/aniharbour" android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <service android:name=".VideoDownloadService" android:exported="false"
             android:foregroundServiceType="dataSync" />

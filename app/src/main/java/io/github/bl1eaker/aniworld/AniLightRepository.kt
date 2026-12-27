@@ -12,7 +12,7 @@ private const val SITE = "https://anilight.live"
 private const val API = "https://api.anilight.live"
 private const val ANILIST_TITLE = "https://anilist.co/anime/"
 private const val TITLE_QUERY = "query(\$term: String!) { Page(page: 1, perPage: 50) { " +
-    "media(type: ANIME, search: \$term) { id title { english romaji native } synonyms } } }"
+    "media(type: ANIME, search: \$term) { id title { english romaji native } synonyms coverImage { large medium } } } }"
 
 /** Sessions and playback links are local to a single resolve, including after a retry. */
 internal class AniLightRepository(
@@ -57,7 +57,11 @@ internal class AniLightRepository(
             val names = listOf("english", "romaji", "native").mapNotNull { title.text(it) }
             val display = names.firstOrNull() ?: return@mapNotNull null
             val synonyms = item.rows("synonyms")?.mapNotNull { it.scalar() }.orEmpty()
-            Candidate(AnimeTitle(display, ANILIST_TITLE + id), (names + synonyms).distinct())
+            val cover = item.get("coverImage")?.obj()
+            val poster = listOf("large", "medium").firstNotNullOfOrNull { size ->
+                cover?.text(size)?.let(::aniListPoster)
+            }
+            Candidate(AnimeTitle(display, ANILIST_TITLE + id, poster), (names + synonyms).distinct())
         }
         if (rows.size() > 0 && titles.isEmpty()) throw SourceException("Could not read AniList titles.")
         return titles
