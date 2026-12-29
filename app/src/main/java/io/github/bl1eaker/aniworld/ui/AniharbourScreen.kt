@@ -58,6 +58,7 @@ internal fun AniharbourScreen(
     start: (EpisodeChoice, String, String) -> Boolean,
     cancel: (String) -> Unit,
     retry: (String) -> Unit,
+    removeStopped: (Set<String>) -> Unit,
     open: (Uri) -> Unit,
     share: (Uri) -> Unit,
     delete: (String) -> Unit,
@@ -135,7 +136,7 @@ internal fun AniharbourScreen(
                             lookup, browse, downloads, edit, find, select,
                             editQuery, search, switchSource, openTitle, openSeason, backToResults,
                             chooseEpisode, changeEpisode, checkEpisodes, startBatch, start, cancel, retry,
-                            parallel, ::openSettings,
+                            removeStopped, parallel, ::openSettings,
                         )
                         LIBRARY -> CompletedLibrary(
                             downloads.filter { it.phase == DownloadPhase.COMPLETED },

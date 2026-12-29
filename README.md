@@ -8,6 +8,8 @@ I just wanted an Android app that could download videos from AniWorld. It spiral
   <img src="app/src/main/res/drawable-nodpi/twilight.webp" width="640" alt="A black cat in a red scarf overlooking a lakeside town at sunset">
 </p>
 
+[Download episodes](#download-an-episode-or-a-season) · [Manage the queue](#managing-the-queue) · [Find saved videos](#library-and-storage) · [Build](#build-from-source) · [Run tests](#tests-and-lint)
+
 ## Sources
 
 Open **Downloader → Browse** to search AniWorld by default. Tap **AniLight** to switch sources, or turn on [Unified search](#unified-search) to see both in one list.
@@ -50,11 +52,28 @@ Turn off **Unified search** to bring back the source buttons. Switching sources 
 
 Already have a link? Open **Downloader → Link**, paste it, and tap **Find video**. Choose a language if prompted, then tap **Queue download**. AniWorld links work with or without `/stream/`.
 
-### Managing the queue
+## Managing the queue
 
-- **Parallel downloads** in Settings lets two videos download at once. The default is one. Turning the setting off lets both active downloads finish.
-- **Cancel** stops an active or waiting video. **Retry** restarts a stopped episode from the beginning. After a force stop, waiting episodes also need a retry. For a failed or cancelled direct MP4, paste the link again.
-- **Batch downloads** start in catalogue order and skip matching episodes already queued, running, or saved in the same language. To save a second copy, tap the episode title with no boxes checked.
+Open **Downloader → Queue** to see active, waiting and stopped downloads. Completed videos move to [Library](#library-and-storage).
+
+| Action | What happens |
+| --- | --- |
+| **Cancel** | Stops an active or waiting download and moves it to **Stopped**. |
+| **Retry** | Restarts a stopped episode from the beginning. For a stopped direct MP4, paste the URL again in **Link**. |
+| **Remove** | Immediately removes one failed, cancelled or interrupted entry and its retry shortcut, if available. |
+| **Clear stopped** | Shows the number of stopped entries. Tap **Clear** to remove them or **Keep** to leave them in the queue. |
+
+**Queue cleanup leaves active downloads, waiting jobs and saved videos untouched.** If two episodes are stopped when you open the confirmation and a third fails while you decide, the third stays in the queue. Removed entries stay gone after a restart.
+
+### Batches and parallel downloads
+
+Episodes in a batch start in catalogue order. Aniharbour skips episodes already queued, running or saved in the same language. To save a second copy, tap the episode title with no boxes checked.
+
+By default, one video downloads at a time. Turn on **Settings → Downloads → Parallel downloads** for up to two at once. Turning it off lets both active downloads finish before the next one starts.
+
+### After a force stop
+
+Open **Queue → Stopped** and tap **Retry** for each interrupted or waiting episode you still want. Aniharbour checks the status of direct MP4s already handed to Android’s DownloadManager. If a direct MP4 was still waiting for a slot, paste its link again.
 
 ## Library and storage
 
@@ -87,11 +106,24 @@ For command-line builds, set `ANIWORLD_RELEASE_STORE_FILE`, `ANIWORLD_RELEASE_ST
 
 ### Tests and lint
 
+Run the local JVM tests, Android lint and debug build from the project root. The tests use local fixtures. Gradle may need a connection on the first run to fetch build dependencies.
+
 ```sh
-./gradlew :app:testDebugUnitTest :app:lintDebug
+./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
 
-The default tests use local fixtures. To check AniLight against the live services, run the following in a POSIX shell. This checks search, release lookup, episode listing, and English Sub resolution without saving a video.
+Gradle picks up both the [existing JVM tests](app/src/test/) and the unit and regression tests under [`tests/`](tests/README.md). To focus on queue cleanup, run the following commands after the first build.
+
+```sh
+./gradlew :app:testDebugUnitTest --tests 'io.github.bl1eaker.aniworld.queuecleanup.*'
+python3 tests/mutate.py queuecleanup
+```
+
+The Python 3 mutation runner works offline in a temporary copy. It changes one rule at a time and checks that a test catches the fault. For example, one change lets cleanup remove a completed video’s Library entry. See the [feature test guide](tests/README.md#queue-cleanup) for the cases and Android checks. Update the guide and the affected tests together when changing a feature.
+
+### Optional live AniLight check
+
+In a POSIX shell, run the following to check search, release lookup, episode listing and English Sub resolution against the live services. This check stops before downloading or playing a video.
 
 ```sh
 CHECK_ANILIGHT=1 ./gradlew :app:testDebugUnitTest --tests '*AniLightLiveTest' --rerun-tasks

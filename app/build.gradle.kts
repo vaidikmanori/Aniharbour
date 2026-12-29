@@ -50,6 +50,9 @@ android {
         compose = true
     }
 
+    // Feature suites run with the existing local JVM tests.
+    sourceSets.getByName("test").java.srcDir(rootProject.file("tests"))
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

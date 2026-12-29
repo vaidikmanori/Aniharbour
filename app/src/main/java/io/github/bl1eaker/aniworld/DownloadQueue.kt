@@ -180,11 +180,16 @@ class DownloadQueue private constructor(app: Context) {
     @Synchronized
     fun retry(id: String): Boolean {
         val entry = get(id) ?: return false
-        if (entry.kind != DownloadKind.EPISODE || entry.phase !in setOf(
-                DownloadPhase.INTERRUPTED, DownloadPhase.FAILED, DownloadPhase.CANCELLED,
-            )) return false
+        if (entry.kind != DownloadKind.EPISODE || !entry.phase.isStopped) return false
         update(id, DownloadPhase.QUEUED, "Queued for retry", progress = null)
         return true
+    }
+
+    @Synchronized
+    fun removeStopped(ids: Set<String>) {
+        val current = mutableEntries.value
+        val remaining = current.withoutStopped(ids)
+        if (remaining.size != current.size) replace(remaining)
     }
 
     @Synchronized

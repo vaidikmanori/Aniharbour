@@ -54,6 +54,7 @@ internal fun DownloaderScreen(
     start: (EpisodeChoice, String, String) -> Boolean,
     cancel: (String) -> Unit,
     retry: (String) -> Unit,
+    removeStopped: (Set<String>) -> Unit,
     parallel: Boolean,
     openSettings: () -> Unit,
 ) {
@@ -174,38 +175,79 @@ internal fun DownloaderScreen(
                         }) { Text("Queue download") }
                 }
             }
-            DownloadTab.Queue -> LazyColumn(
-                state = queueState, contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                val running = pending.filter { it.phase == DownloadPhase.RUNNING }
-                val waiting = pending.filter { it.phase == DownloadPhase.QUEUED }
-                val stopped = pending.filter { it.phase != DownloadPhase.RUNNING && it.phase != DownloadPhase.QUEUED }
-                item {
-                    Surface(shape = panelShape, color = MaterialTheme.colorScheme.primaryContainer,
-                        modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(if (pending.isEmpty()) "Your queue is empty"
-                                else "${running.size} active · ${waiting.size} waiting",
-                                style = MaterialTheme.typography.titleLarge)
-                            TextButton(onClick = openSettings) {
-                                Icon(Icons.Default.Settings, null, Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text(if (parallel) "Parallel downloads · Up to 2" else "One download at a time")
-                            }
-                            Text("Completed downloads appear in Library.", style = MaterialTheme.typography.bodyMedium)
-                            if (pending.isEmpty()) {
-                                TextButton(onClick = { tab = DownloadTab.Browse }) { Text("Browse anime") }
-                            }
-                        }
+            DownloadTab.Queue -> QueuePanel(
+                pending, queueState, parallel, openSettings, cancel, retry, removeStopped,
+                browse = { tab = DownloadTab.Browse },
+            )
+        }
+    }
+}
+
+@Composable
+private fun QueuePanel(
+    pending: List<DownloadEntry>,
+    state: LazyListState,
+    parallel: Boolean,
+    openSettings: () -> Unit,
+    cancel: (String) -> Unit,
+    retry: (String) -> Unit,
+    removeStopped: (Set<String>) -> Unit,
+    browse: () -> Unit,
+) {
+    val running = pending.filter { it.phase == DownloadPhase.RUNNING }
+    val waiting = pending.filter { it.phase == DownloadPhase.QUEUED }
+    val stopped = pending.filter { it.phase.isStopped }
+    var clearing by remember { mutableStateOf<Set<String>?>(null) }
+    clearing?.let { ids ->
+        AlertDialog(
+            onDismissRequest = { clearing = null },
+            title = { Text(if (ids.size == 1) "Clear 1 stopped download?" else "Clear ${ids.size} stopped downloads?") },
+            text = {
+                Text("This removes the queue entries and their retry shortcuts. Active downloads and saved videos stay in place.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    clearing = null
+                    removeStopped(ids)
+                }) { Text("Clear") }
+            },
+            dismissButton = { TextButton(onClick = { clearing = null }) { Text("Keep") } },
+        )
+    }
+    LazyColumn(
+        state = state, contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Surface(shape = panelShape, color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(if (pending.isEmpty()) "Your queue is empty"
+                        else "${running.size} active · ${waiting.size} waiting",
+                        style = MaterialTheme.typography.titleLarge)
+                    TextButton(onClick = openSettings) {
+                        Icon(Icons.Default.Settings, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (parallel) "Parallel downloads · Up to 2" else "One download at a time")
+                    }
+                    Text("Completed downloads appear in Library.", style = MaterialTheme.typography.bodyMedium)
+                    if (pending.isEmpty()) {
+                        TextButton(onClick = browse) { Text("Browse anime") }
                     }
                 }
-                items(running + waiting, key = { it.id }) { QueueCard(it, cancel, retry) }
-                if (stopped.isNotEmpty()) {
-                    item { Text("Stopped (${stopped.size})", style = MaterialTheme.typography.titleMedium) }
-                    items(stopped.asReversed(), key = { it.id }) { QueueCard(it, cancel, retry) }
+            }
+        }
+        items(running + waiting, key = { it.id }) { QueueCard(it, cancel, retry, removeStopped) }
+        if (stopped.isNotEmpty()) {
+            item {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Stopped (${stopped.size})", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    TextButton(onClick = { clearing = stopped.mapTo(mutableSetOf()) { it.id } }) {
+                        Text("Clear stopped")
+                    }
                 }
             }
+            items(stopped.asReversed(), key = { it.id }) { QueueCard(it, cancel, retry, removeStopped) }
         }
     }
 }
@@ -331,7 +373,12 @@ private fun LanguageOption(language: EpisodeLanguage, selected: Boolean, enabled
 }
 
 @Composable
-private fun QueueCard(entry: DownloadEntry, cancel: (String) -> Unit, retry: (String) -> Unit) {
+private fun QueueCard(
+    entry: DownloadEntry,
+    cancel: (String) -> Unit,
+    retry: (String) -> Unit,
+    removeStopped: (Set<String>) -> Unit,
+) {
     val running = entry.phase == DownloadPhase.RUNNING
     val active = running || entry.phase == DownloadPhase.QUEUED
     val colors = MaterialTheme.colorScheme
@@ -348,8 +395,14 @@ private fun QueueCard(entry: DownloadEntry, cancel: (String) -> Unit, retry: (St
                 }
                 if (active) {
                     TextButton(onClick = { cancel(entry.id) }) { Text("Cancel") }
-                } else if (entry.kind == DownloadKind.EPISODE) {
-                    TextButton(onClick = { retry(entry.id) }) { Text("Retry") }
+                }
+            }
+            if (entry.phase.isStopped) {
+                Row(Modifier.align(Alignment.End)) {
+                    TextButton(onClick = { removeStopped(setOf(entry.id)) }) { Text("Remove") }
+                    if (entry.kind == DownloadKind.EPISODE) {
+                        TextButton(onClick = { retry(entry.id) }) { Text("Retry") }
+                    }
                 }
             }
             if (running) {

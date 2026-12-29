@@ -14,8 +14,13 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.core.content.edit
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.imageLoader
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private val queue by lazy { DownloadQueue.get(this) }
@@ -44,8 +49,8 @@ class MainActivity : ComponentActivity() {
                     lookup, browse, downloads, recoveryState, model::edit, model::load, model::select,
                     model::editQuery, model::search, model::switchSource, model::openTitle, model::openSeason,
                     model::backToResults, model::chooseEpisode, model::changeEpisode,
-                    model::checkEpisodes, ::downloadBatch, ::downloadVideo, ::cancelDownload, ::retryDownload, ::openVideo,
-                    ::shareVideo, ::deleteVideo,
+                    model::checkEpisodes, ::downloadBatch, ::downloadVideo, ::cancelDownload, ::retryDownload,
+                    ::removeStopped, ::openVideo, ::shareVideo, ::deleteVideo,
                     { chooseDownloadFolder.launch(null) }, recovery::refresh, thumbnails::load,
                     parallel, queue::setParallelDownloads, posterCache,
                     setUnifiedSearch = { enabled ->
@@ -120,6 +125,16 @@ class MainActivity : ComponentActivity() {
 
     private fun retryDownload(id: String) {
         if (queue.retry(id)) startDownloads(setOf(id))
+    }
+
+    private fun removeStopped(ids: Set<String>) {
+        lifecycleScope.launch {
+            try {
+                withContext(Dispatchers.IO) { queue.removeStopped(ids) }
+            } catch (_: IOException) {
+                queueError()
+            }
+        }
     }
 
     private fun openVideo(uri: Uri) {

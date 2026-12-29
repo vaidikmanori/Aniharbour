@@ -1,0 +1,47 @@
+{
+  "source": "QueueCleanup.kt",
+  "mutations": [
+    {
+      "name": "leave failed downloads behind",
+      "find": "this == DownloadPhase.FAILED",
+      "replace": "false",
+      "test": "removesEveryStoppedPhaseForBothKinds"
+    },
+    {
+      "name": "leave cancelled downloads behind",
+      "find": "this == DownloadPhase.CANCELLED",
+      "replace": "false",
+      "test": "removesEveryStoppedPhaseForBothKinds"
+    },
+    {
+      "name": "leave interrupted downloads behind",
+      "find": "this == DownloadPhase.INTERRUPTED",
+      "replace": "false",
+      "test": "clearingAfterRestartKeepsSystemTransferAndRecoveredLibrary"
+    },
+    {
+      "name": "remove stopped entries outside the selection",
+      "find": "it.id in ids && ",
+      "replace": "",
+      "test": "removesOnlyTheRequestedIdAmongIdenticalLabels"
+    },
+    {
+      "name": "trust the old selection without rechecking the phase",
+      "find": " && it.phase.isStopped",
+      "replace": "",
+      "test": "confirmationProtectsRetriesCompletionsAndNewFailures"
+    },
+    {
+      "name": "allow removal of completed videos",
+      "find": "this == DownloadPhase.INTERRUPTED",
+      "replace": "this == DownloadPhase.INTERRUPTED || this == DownloadPhase.COMPLETED",
+      "test": "protectsWaitingRunningAndCompletedEvenWhenSelected"
+    },
+    {
+      "name": "reverse the remaining queue",
+      "find": "filterNot { it.id in ids && it.phase.isStopped }",
+      "replace": "filterNot { it.id in ids && it.phase.isStopped }.reversed()",
+      "test": "cleanupPreservesSchedulingAndBatchDuplicateChecks"
+    }
+  ]
+}
