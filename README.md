@@ -22,7 +22,7 @@ AniLight's live download and playback flow still needs verification. An AniList 
 
 ### Search posters
 
-Posters load as you scroll in both separate and unified search. You can open a title immediately, even when the poster is missing or still loading. AniWorld may need an extra title-page request to find the artwork. AniLight uses covers supplied by AniList.
+Posters load as you scroll in both separate and unified search. If a poster is missing or still loading, the title’s first letter appears in its place. You can tap the row right away. AniWorld may need an extra title-page request to find the artwork. AniLight uses covers supplied by AniList.
 
 **Settings → Storage → Clear poster cache** removes cached artwork and cover lookups. The cache uses up to 100 MiB of private disk space. Clearing it leaves saved videos and the download queue intact. Searching still requires a connection after restarting the app.
 
@@ -30,7 +30,7 @@ Posters load as you scroll in both separate and unified search. You can open a t
 
 Turn on **Settings → Browse → Unified search**. Aniharbour remembers this setting after you close the app. In **Downloader → Browse**, enter a title once and tap **Search AniWorld and AniLight**.
 
-Results appear as each source responds. If both list the same title, look for the source badge on the right and tap the row you want. For example, the AniWorld result for *Bakuman* opens a season picker, while the AniLight result opens the episodes for that release. If one source fails, you can still open results from the other.
+Results appear as each source responds. If both list the same title, look for the source badge and tap the row you want. For example, the AniWorld result for *Bakuman* opens a season picker, while the AniLight result opens the episodes for that release. If one source fails, you can still open results from the other.
 
 <details>
   <summary>See both Bakuman results on Android 16</summary>
@@ -58,7 +58,7 @@ Already have a link? Open **Downloader → Link**, paste it, and tap **Find vide
 
 ## Library and storage
 
-Aniharbour keeps using `Movies/AniWorld/` in shared storage so existing downloads and new videos stay together. In **Library**, you can preview, sort, open, share, or delete them. Confirming **Delete** removes the file from your device.
+Aniharbour saves MP4s in `Movies/AniWorld/` in shared storage. In **Library**, you can preview and sort videos, tap **Open** to watch one, or use **Send** to share it. **Library → Delete** asks for confirmation before removing the file from your device.
 
 | Video | Example path under `Movies/AniWorld/` |
 | --- | --- |
