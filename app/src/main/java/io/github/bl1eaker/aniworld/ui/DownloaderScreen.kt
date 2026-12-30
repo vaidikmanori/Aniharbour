@@ -46,6 +46,8 @@ internal fun DownloaderScreen(
     switchSource: (CatalogueSource) -> Unit,
     openTitle: (CatalogueResult) -> Unit,
     openSeason: (AnimeSeason) -> Unit,
+    openAniLight: () -> Unit,
+    retryAniLight: () -> Unit,
     backToResults: () -> Unit,
     chooseEpisode: (AnimeEpisode) -> Unit,
     changeEpisode: () -> Unit,
@@ -101,8 +103,8 @@ internal fun DownloaderScreen(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    catalogue(browse, editQuery, search, openTitle, openSeason, backToResults,
-                        chooseEpisode, checkEpisodes)
+                    catalogue(browse, editQuery, search, openTitle, openSeason,
+                        openAniLight, retryAniLight, backToResults, chooseEpisode, checkEpisodes)
                 }
                 if (checked.isNotEmpty()) {
                     Surface(shadowElevation = 6.dp) {

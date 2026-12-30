@@ -35,6 +35,8 @@ internal fun LazyListScope.catalogue(
     search: () -> Unit,
     openTitle: (CatalogueResult) -> Unit,
     openSeason: (AnimeSeason) -> Unit,
+    openAniLight: () -> Unit,
+    retryAniLight: () -> Unit,
     backToResults: () -> Unit,
     chooseEpisode: (AnimeEpisode) -> Unit,
     checkEpisodes: (Set<String>) -> Unit,
@@ -46,7 +48,7 @@ internal fun LazyListScope.catalogue(
             TextButton(onClick = backToResults) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, null)
                 Spacer(Modifier.width(8.dp))
-                Text("Search results")
+                Text(if (browse.verificationPage != null) "Back to results" else "Search results")
             }
         }
         item {
@@ -55,7 +57,9 @@ internal fun LazyListScope.catalogue(
                 if (browse.unifiedSearch) SourceBadge(browse.source)
             }
         }
-        item {
+        if (browse.verificationPage != null) {
+            item { AniLightPrompt(browse.verificationPage, openAniLight, retryAniLight) }
+        } else if (browse.seasons.isNotEmpty()) item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(browse.seasons, key = { it.url }) { season ->
                     FilterChip(selected = season == browse.season,
@@ -123,6 +127,27 @@ internal fun LazyListScope.catalogue(
                     Checkbox(checked = selected, onCheckedChange = { toggle() },
                         modifier = Modifier.semantics { contentDescription = "Select ${episode.label}" })
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AniLightPrompt(page: String, open: () -> Unit, retry: () -> Unit) {
+    Surface(shape = panelShape, color = MaterialTheme.colorScheme.surface) {
+        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Browser verification required", style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite })
+            Text(if (page == ANILIGHT_HOME)
+                "AniLight asked for a browser check before finding this release. You can search for it on the website."
+            else "AniLight asked for a browser check before loading the episodes. You can visit the release page.")
+            Text("The website may show ads. Browsing there won’t unlock downloads in Aniharbour.",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Button(onClick = open, modifier = actionSize, shape = panelShape) {
+                Text("Open AniLight · Experimental")
+            }
+            OutlinedButton(onClick = retry, modifier = actionSize, shape = panelShape) {
+                Text("Retry in Aniharbour")
             }
         }
     }

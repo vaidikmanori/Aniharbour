@@ -20,6 +20,12 @@ Open **Downloader → Browse** to search AniWorld by default. Tap **AniLight** t
 
 AniLight's live download and playback flow still needs verification. An AniList search result alone doesn't guarantee that a video is available.
 
+### Experimental AniLight browser
+
+If opening an AniLight result shows **Browser verification required**, tap **Open AniLight · Experimental** to visit the site inside Aniharbour. If the app couldn't identify the release yet, search again on the website. The site may show ads. New windows, off-site navigation and website downloads are blocked.
+
+**Close** returns to the selected title. **Retry in Aniharbour** repeats the app's request. The browser session stays separate, so seeing episodes on the website doesn't enable queued downloads. **Back to results** restores your search. See the [phone test and browsing guide](docs/anilight-webview.md).
+
 ### Search posters
 
 Posters load as you scroll in both separate and unified search. If a poster is missing or still loading, the title’s first letter appears in its place. You can tap the row right away. AniWorld may need an extra title-page request to find the artwork. AniLight uses covers supplied by AniList.

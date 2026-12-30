@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -29,13 +30,14 @@ data class BrowseState(
     val checkedUrls: Set<String> = emptySet(),
     val source: CatalogueSource = CatalogueSource.ANIWORLD,
     val unifiedSearch: Boolean = false,
+    val verificationPage: String? = null,
 ) {
     val searchSources get() = if (unifiedSearch) CatalogueSource.entries else listOf(source)
 
     fun forSource(next: CatalogueSource) = BrowseState(query = query, source = next)
 
     fun open(result: CatalogueResult) = copy(
-        source = result.source, title = result.title, busy = true, message = "",
+        source = result.source, title = result.title, busy = true, message = "", verificationPage = null,
         seasons = emptyList(), season = null, episodes = emptyList(),
         selectedEpisode = null, checkedUrls = emptySet(),
     )
@@ -49,9 +51,11 @@ data class BrowseState(
     )
 }
 
-class DownloadViewModel(unifiedSearch: Boolean = false) : ViewModel() {
-    private val aniWorld = CatalogueRepository()
-    private val aniLight = AniLightRepository()
+class DownloadViewModel(
+    unifiedSearch: Boolean = false,
+    private val aniWorld: AnimeCatalogue = CatalogueRepository(),
+    private val aniLight: AnimeCatalogue = AniLightRepository(),
+) : ViewModel() {
     private fun catalogue(source: CatalogueSource): AnimeCatalogue = when (source) {
         CatalogueSource.ANIWORLD -> aniWorld
         CatalogueSource.ANILIGHT -> aniLight
@@ -113,39 +117,50 @@ class DownloadViewModel(unifiedSearch: Boolean = false) : ViewModel() {
         browseJob = viewModelScope.launch {
             try {
                 val detail = catalogue(result.source).title(result.title)
+                ensureActive()
                 mutableBrowse.value = mutableBrowse.value.copy(busy = false,
                     title = detail.title, seasons = detail.seasons)
                 detail.seasons.firstOrNull()?.let(::openSeason)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                mutableBrowse.value = mutableBrowse.value.copy(busy = false,
-                    message = error.userMessage())
+                ensureActive()
+                mutableBrowse.value = mutableBrowse.value.browseFailure(error)
             }
         }
     }
 
+    fun retryAniLight() {
+        val state = mutableBrowse.value
+        val title = state.title ?: return
+        if (state.busy || state.verificationPage == null || state.source != CatalogueSource.ANILIGHT) return
+        // A resolved release already has a slug. Only the episode request needs repeating.
+        if (state.season != null) openSeason(state.season)
+        else openTitle(CatalogueResult(title, state.source))
+    }
+
     fun openSeason(season: AnimeSeason) {
         browseJob?.cancel()
-        mutableBrowse.value = mutableBrowse.value.copy(busy = true, message = "",
+        mutableBrowse.value = mutableBrowse.value.copy(busy = true, message = "", verificationPage = null,
             season = season, episodes = emptyList(), selectedEpisode = null, checkedUrls = emptySet())
         browseJob = viewModelScope.launch {
             try {
                 val episodes = catalogue(mutableBrowse.value.source).episodes(season)
+                ensureActive()
                 mutableBrowse.value = mutableBrowse.value.copy(busy = false, episodes = episodes,
                     message = if (episodes.isEmpty()) "No episodes found in this season." else "")
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                mutableBrowse.value = mutableBrowse.value.copy(busy = false,
-                    message = error.userMessage())
+                ensureActive()
+                mutableBrowse.value = mutableBrowse.value.browseFailure(error)
             }
         }
     }
 
     fun backToResults() {
         browseJob?.cancel()
-        mutableBrowse.value = mutableBrowse.value.copy(busy = false, message = "",
+        mutableBrowse.value = mutableBrowse.value.copy(busy = false, message = "", verificationPage = null,
             title = null, seasons = emptyList(), season = null, episodes = emptyList(),
             selectedEpisode = null, checkedUrls = emptySet())
     }

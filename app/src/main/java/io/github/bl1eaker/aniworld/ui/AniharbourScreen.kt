@@ -50,6 +50,8 @@ internal fun AniharbourScreen(
     switchSource: (CatalogueSource) -> Unit,
     openTitle: (CatalogueResult) -> Unit,
     openSeason: (AnimeSeason) -> Unit,
+    openAniLight: () -> Unit,
+    retryAniLight: () -> Unit,
     backToResults: () -> Unit,
     chooseEpisode: (AnimeEpisode) -> Unit,
     changeEpisode: () -> Unit,
@@ -133,7 +135,8 @@ internal fun AniharbourScreen(
                         SETTINGS -> SettingsScreen(parallel, setParallel, browse.unifiedSearch, setUnifiedSearch, posterCache)
                         DOWNLOADER -> DownloaderScreen(
                             lookup, browse, downloads, edit, find, select,
-                            editQuery, search, switchSource, openTitle, openSeason, backToResults,
+                            editQuery, search, switchSource, openTitle, openSeason,
+                            openAniLight, retryAniLight, backToResults,
                             chooseEpisode, changeEpisode, checkEpisodes, startBatch, start, cancel, retry,
                             parallel, ::openSettings,
                         )
