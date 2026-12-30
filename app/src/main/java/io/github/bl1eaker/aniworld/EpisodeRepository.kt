@@ -161,6 +161,7 @@ class EpisodeRepository(private val loadPage: ((String) -> Pair<String, String>)
     internal fun fetch(
         input: String, maxBytes: Int = 2_000_000, headers: Map<String, String> = emptyMap(),
         jsonBody: String? = null,
+        checkResponse: ((status: Int, mitigation: String?) -> Unit)? = null,
     ): Pair<String, String> {
         var url = input
         repeat(8) {
@@ -179,6 +180,7 @@ class EpisodeRepository(private val loadPage: ((String) -> Pair<String, String>)
                     connection.outputStream.use { it.write(jsonBody.toByteArray()) }
                 }
                 val code = connection.responseCode
+                checkResponse?.invoke(code, connection.getHeaderField("cf-mitigated"))
                 if (code in listOf(301, 302, 303, 307, 308)) {
                     // Never forward source sessions to a redirect destination.
                     if (headers.isNotEmpty() || jsonBody != null) throw SourceException("Unexpected catalogue redirect.")
@@ -216,4 +218,4 @@ class EpisodeRepository(private val loadPage: ((String) -> Pair<String, String>)
     }
 }
 
-internal class SourceException(message: String) : IOException(message)
+internal open class SourceException(message: String) : IOException(message)

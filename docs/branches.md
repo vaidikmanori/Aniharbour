@@ -5,7 +5,7 @@ The two work branches share a starting point on `main` at `85f86e8` and this gui
 | Branch | Purpose | Start here |
 | --- | --- | --- |
 | `main` | Shared baseline for the Android app. At the split it included unified search and cached posters. | `README.md` |
-| `feature/anilight-webview` | Review how users could open AniLight inside the app when a release lookup requires verification. The initial change is a proposal. WebView support is still unimplemented. | `docs/anilight-webview.md` |
+| `feature/anilight-webview` | Experimental AniLight browsing after a confirmed challenge, with independent manual retry. | `docs/anilight-webview.md` |
 | `test/unit-regression-mutation` | Maintain the feature test layout, Gradle test discovery and mutation runner. Queue cleanup is the first working example. | `tests/README.md` |
 
 ## Read either document without switching branches

@@ -24,7 +24,7 @@ internal class AniLightRepository(
         EpisodeRepository().fetch("https://graphql.anilist.co", jsonBody = body.toString()).second
     },
     private val get: (String, Map<String, String>) -> String = { url, headers ->
-        EpisodeRepository().fetch(url, headers = headers).second
+        EpisodeRepository().fetch(url, headers = headers, checkResponse = ::checkAniLightResponse).second
     },
 ) : AnimeCatalogue {
     override suspend fun search(query: String): List<AnimeTitle> = withContext(Dispatchers.IO) {

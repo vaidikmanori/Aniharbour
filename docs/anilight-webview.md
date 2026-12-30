@@ -1,10 +1,24 @@
-# AniLight verification inside Aniharbour
+# Experimental AniLight browsing inside Aniharbour
 
-**Workflow proposal · 29 December 2026 · [Branch guide](branches.md)**
+**Phone test and implemented workflow · 29 December 2026 · [Branch guide](branches.md)**
 
-When a user taps *Madoka* and AniLight asks for browser verification, offer to open the website inside Aniharbour. Preserve the user's search so they can close the website and retry the same release. **The app can only show its own episode picker after AniLight returns episode data to the app.** Completing a browser challenge alone does not guarantee that response.
+## What happened on Android 16
 
-The WebView and the controls below are proposed. They have yet to be implemented or tested on Android.
+**Opening AniLight in WebView did not restore native access.** On one phone (API 36, Android System WebView 159.0.8154.107), the website reached the *Puella Magi Madoka Magica* release page. Aniharbour’s native lookup received a [Cloudflare challenge](https://developers.cloudflare.com/cloudflare-challenges/challenge-types/challenge-pages/detect-response/) on all three attempts.
+
+| When the native client ran | Result |
+| --- | --- |
+| Before the first WebView visit | AniList found the title. AniLight returned HTTP 403 during release lookup. |
+| After opening the release and reloading it in WebView | The same lookup returned HTTP 403 while the website was open. |
+| After restarting the test app, before reopening WebView | The lookup still returned HTTP 403. |
+
+The isolated test app used the repository from `a72a325` and checked the response header before handling HTTP errors. It kept the browser and native sessions separate. WebView reported three main-page HTTP 503 responses during the first visit and blocked one new window or external navigation. Those counters do not identify the cause of the 503s. The test app was removed afterward. The installed Aniharbour app stayed in place.
+
+**Recommendation.** Treat WebView as optional website browsing. The native client never received episode data, so the test could not exercise language selection, downloads or offline playback. A single phone and release cannot establish reliability across devices.
+
+## How it works
+
+If AniLight requests verification, Aniharbour offers an optional website visit and keeps the selected title open underneath. **The app can only show its own episode picker after AniLight returns episode data to the app.** Completing a browser challenge alone does not guarantee that response.
 
 ## Why the title appears before the error
 
@@ -23,7 +37,7 @@ flowchart TD
     E --> F["Confirm download and follow progress in Queue"]
     C -->|Browser challenge| G["Show verification options"]
     C -->|Other error| H["Explain the error and keep the title open"]
-    G -->|Open AniLight in app| I["Visit the website in WebView"]
+    G -->|Open AniLight · Experimental| I["Visit the website in WebView"]
     I -->|Close at any time| G
     G -->|Retry| B
     G -->|Back to results| J["Restore the search results"]
@@ -32,27 +46,21 @@ flowchart TD
 
 ### 1. Select a release
 
-Open **Downloader → Browse**, search for **Madoka** and tap the AniLight result. This works the same way with separate sources and unified search. Keep the query, results, scroll position, selected source and release while the request is in progress.
+Open **Downloader → Browse**, search for **Madoka** and tap the AniLight result. This works the same way with separate sources and unified search. Aniharbour keeps the query, results, scroll position and selected release while you browse.
 
 If episodes load normally, skip the browser entirely. The user can tap one episode or check several, choose an available English Sub or English Dub version, and confirm. A successful download moves from **Queue** to **Library**. Live AniLight download and offline playback still need verification.
 
 ### 2. Offer a choice when verification is required
 
-Show this prompt on the selected title screen only when the response identifies a browser challenge. A plain 403, a missing release and a network timeout each need their own explanation.
+The [response check](../app/src/main/java/io/github/bl1eaker/aniworld/AniLightVerification.kt) looks for the challenge header during release or episode lookup. A plain 403, missing release or network timeout gets a separate explanation.
 
-> **Puella Magi Madoka Magica** · AniLight
->
-> **Browser verification required**
->
-> AniLight asked for a browser check. You can visit the website here, then return and retry loading the episodes. The check may only work on the website.
->
-> **Open AniLight in app** &nbsp; · &nbsp; **Retry** &nbsp; · &nbsp; **Back to results**
+<img src="images/anilight-verification.png" width="320" alt="Madoka title screen offering experimental AniLight browsing, manual retry and a return to results">
 
-**Retry** is available immediately. **Back to results** restores the original list, including any AniWorld matches. Neither action opens a browser.
+**Retry in Aniharbour** is available immediately. **Back to results** restores the original list, including any AniWorld matches. Neither action opens a browser.
 
 ### 3. Visit AniLight inside the app
 
-**Open AniLight in app** opens a full-screen [Android WebView](https://developer.android.com/develop/ui/views/layout/webapps/webview). Keep **Close**, the site name, and **Reload** visible above the website. Display the selected title for reference.
+**Open AniLight · Experimental** opens a full-screen [Android WebView](https://developer.android.com/develop/ui/views/layout/webapps/webview). The toolbar keeps **Close**, the domain, the selected title and **Reload** visible. The [browser activity](../app/src/main/java/io/github/bl1eaker/aniworld/AniLightBrowserActivity.kt) restricts top-level navigation to HTTPS on anilight.live. It disables new windows, website downloads and local file access. Ads within the page can still appear.
 
 | Where the request stopped | Where the browser opens |
 | --- | --- |
@@ -65,7 +73,7 @@ AniLight controls the page and any verification it presents. The user completes 
 
 **Close** returns to the preserved title screen. Android Back goes to the previous web page when one exists and otherwise closes the WebView. Returning does not mark verification successful, start a download or trigger another request.
 
-When the user taps **Retry**, [DownloadViewModel](../app/src/main/java/io/github/bl1eaker/aniworld/DownloadViewModel.kt) requests the same release and its episodes again. Disable duplicate retries while the request is running.
+When the user taps **Retry in Aniharbour**, [DownloadViewModel](../app/src/main/java/io/github/bl1eaker/aniworld/DownloadViewModel.kt) retries the failed step. If the release is already known, it loads the episodes directly. The prompt disappears while the request runs, and duplicate retries are ignored.
 
 | Response to Retry | What the user sees |
 | --- | --- |
@@ -74,18 +82,10 @@ When the user taps **Retry**, [DownloadViewModel](../app/src/main/java/io/github
 | Access denied without a challenge | A message that AniLight denied access, with a route back to results. |
 | No matching release, no episodes or a connection failure | A message specific to that outcome. The original search remains available. |
 
-## What the first prototype should establish
+## Limits and remaining checks
 
 An embedded browser keeps the user in Aniharbour without a companion server. The trade-off is that [Cloudflare gives embedded browsers limited support](https://developers.cloudflare.com/cloudflare-challenges/reference/supported-browsers/). A successful check grants [temporary access in the browser](https://developers.cloudflare.com/cloudflare-challenges/challenge-types/challenge-pages/challenge-passage/). Aniharbour uses a separate [HTTP client](../app/src/main/java/io/github/bl1eaker/aniworld/EpisodeRepository.kt). No supported AniLight handoff to that client has been confirmed.
 
-Keep browser data separate from the native queue. Do not copy session credentials into requests, logs or fixtures. Opening and closing the website should leave existing transfers, saved videos, source preferences and AniWorld browsing unchanged.
+The app leaves website data in Android WebView. It never copies browser credentials into the native queue. Only the browser runs website scripts, and the page has no JavaScript interface to the app.
 
-### Verification checklist
-
-- [ ] **Offline tests** — Distinguish a challenge from a plain 403 and a missing release. Simulate a successful retry and a repeated challenge. Check that neither case automatically reopens the browser.
-- [ ] **Phone** — Try *Madoka* in separate and unified search. Check the homepage and known-release paths, Close, Android Back, reload, cancellation, rotation and search restoration.
-- [ ] **Browser result** — Record whether verification appears, whether it completes and whether the website shows the intended release and episodes.
-- [ ] **Native result** — Close the website, retry and record whether Aniharbour itself loads the correct episode list. If it does, check language selection, a batch, download completion and offline playback separately.
-- [ ] **Existing work** — Leave a transfer running while browsing, return to Queue and confirm that its source, progress and controls remain available.
-
-Record the build, Android and WebView versions, title, failed step and observed outcomes. Keep private links and session values out of the report. If only the website works, describe the feature as in-app browsing. Native downloading remains unverified.
+See the [feature tests and remaining device checks](../tests/README.md#anilight-verification) for the verification record.

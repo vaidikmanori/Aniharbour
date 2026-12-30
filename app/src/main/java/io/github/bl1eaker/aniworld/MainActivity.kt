@@ -43,6 +43,7 @@ class MainActivity : ComponentActivity() {
                 AniharbourScreen(
                     lookup, browse, downloads, recoveryState, model::edit, model::load, model::select,
                     model::editQuery, model::search, model::switchSource, model::openTitle, model::openSeason,
+                    { openAniLight(model.browse.value) }, model::retryAniLight,
                     model::backToResults, model::chooseEpisode, model::changeEpisode,
                     model::checkEpisodes, ::downloadBatch, ::downloadVideo, ::cancelDownload, ::retryDownload, ::openVideo,
                     ::shareVideo, ::deleteVideo,
@@ -60,6 +61,14 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         recovery.refresh()
+    }
+
+    private fun openAniLight(state: BrowseState) {
+        val page = state.verificationPage ?: return
+        val title = state.title ?: return
+        startActivity(Intent(this, AniLightBrowserActivity::class.java)
+            .putExtra(Intent.EXTRA_TITLE, title.name)
+            .putExtra(Intent.EXTRA_TEXT, page))
     }
 
     private fun downloadBatch(batch: EpisodeBatch): Boolean {

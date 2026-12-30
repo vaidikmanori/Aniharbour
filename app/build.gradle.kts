@@ -50,6 +50,9 @@ android {
         compose = true
     }
 
+    // Feature suites run with the existing local JVM tests.
+    sourceSets.getByName("test").java.srcDir(rootProject.file("tests"))
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -90,4 +93,5 @@ dependencies {
     implementation("androidx.media3:media3-transformer:1.5.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.5.1")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.7.3")
 }

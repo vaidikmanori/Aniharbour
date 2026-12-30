@@ -1,0 +1,47 @@
+{
+  "source": "AniLightVerification.kt",
+  "mutations": [
+    {
+      "name": "ignore the challenge header",
+      "find": "mitigation.equals(\"challenge\", ignoreCase = true)",
+      "replace": "false",
+      "test": "challengeIsIdentifiedByTheHeader"
+    },
+    {
+      "name": "classify all 403s as challenges",
+      "find": "if (mitigation.equals(\"challenge\", ignoreCase = true))",
+      "replace": "if (status == 403 || mitigation.equals(\"challenge\", ignoreCase = true))",
+      "test": "ordinaryDenialIsNotVerification"
+    },
+    {
+      "name": "offer AniLight for other catalogues",
+      "find": "source == CatalogueSource.ANILIGHT && ",
+      "replace": "",
+      "test": "onlySelectedAniLightTitlesCanOfferTheBrowser"
+    },
+    {
+      "name": "open an unvalidated release",
+      "find": "season?.url?.takeIf(::isAniLightRelease)",
+      "replace": "season?.url",
+      "test": "onlyValidatedReleaseAddressesCanReplaceTheHomepage"
+    },
+    {
+      "name": "discard a known AniLight release",
+      "find": "season?.url?.takeIf(::isAniLightRelease) ?: ANILIGHT_HOME",
+      "replace": "ANILIGHT_HOME",
+      "test": "episodeChallengeRetriesTheKnownReleaseWithoutMatchingAgain"
+    },
+    {
+      "name": "accept an insecure scheme",
+      "find": "uri.scheme == \"https\" && ",
+      "replace": "",
+      "test": "navigationStaysOnTheExactHttpsOrigin"
+    },
+    {
+      "name": "allow lookalike hosts",
+      "find": "uri.host == \"anilight.live\"",
+      "replace": "uri.host?.startsWith(\"anilight.live\") == true",
+      "test": "navigationStaysOnTheExactHttpsOrigin"
+    }
+  ]
+}
