@@ -1,6 +1,5 @@
 package io.github.bl1eaker.aniworld
 
-import android.app.DownloadManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -13,18 +12,21 @@ import android.os.Environment
 import android.os.IBinder
 import android.provider.MediaStore
 import androidx.core.net.toUri
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.Clock
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSourceBitmapLoader
 import androidx.media3.datasource.DefaultHttpDataSource
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.hls.HlsDataSourceFactory
+import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultAssetLoaderFactory
 import androidx.media3.transformer.DefaultDecoderFactory
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.InAppMuxer
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import kotlinx.coroutines.*
@@ -70,11 +72,13 @@ class VideoDownloadService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         latestStart = startId
         val id = intent?.getStringExtra(ENTRY_ID)
-        if (intent?.action == CANCEL) {
+        if (intent?.action == CANCEL || intent?.action == PAUSE) {
             if (id != null) {
-                exports.remove(id)?.cancel()
-                pendingChoices.remove(id)
-                queue.cancel(id)
+                if (intent.action == PAUSE) queue.pause(id) else queue.cancel(id)
+                if (queue.get(id)?.phase in setOf(DownloadPhase.PAUSED, DownloadPhase.CANCELLED)) {
+                    pendingChoices.remove(id)
+                    exports[id]?.cancel()
+                }
             }
         } else {
             startForeground(NOTIFICATION_ID, notification(queue.entries.value))
@@ -93,25 +97,22 @@ class VideoDownloadService : Service() {
         if (stopping || latestStart == 0) return
         while (true) {
             val entry = nextReadyDownload(queue.entries.value, queue.parallelDownloads.value) ?: break
+            // A rapid Resume must wait for the previous writer to close the same file.
+            if (entry.id in exports) break
             val supplied = pendingChoices.remove(entry.id)
-            if (entry.kind == DownloadKind.DIRECT) {
-                // The enqueue and the intent carrying the direct URL can arrive separately.
-                if (supplied == null) break
-                try {
-                    val downloadId = enqueueDirect(supplied.url)
-                    queue.update(entry.id, DownloadPhase.RUNNING,
-                        "Android is downloading the video…", managerId = downloadId)
-                } catch (_: RuntimeException) {
-                    queue.update(entry.id, DownloadPhase.FAILED, "Download failed. Paste the MP4 link again.")
+            queue.update(entry.id, DownloadPhase.RUNNING, "Preparing download…", entry.progress)
+            val job = scope.launch(start = CoroutineStart.LAZY) { download(entry, supplied) }
+            exports[entry.id] = job
+            job.invokeOnCompletion {
+                scope.launch {
+                    if (exports.remove(entry.id, job)) schedule()
                 }
-            } else {
-                queue.update(entry.id, DownloadPhase.RUNNING, "Finding the video…")
-                exports[entry.id] = scope.launch { downloadEpisode(entry, supplied) }
             }
+            job.start()
         }
         val entries = queue.entries.value
         if (exports.isEmpty() && entries.none { it.phase == DownloadPhase.QUEUED }) {
-            // Android owns any remaining direct requests and can finish them without this service.
+            // Android owns any legacy DownloadManager requests and can finish them without this service.
             if (stopSelfResult(latestStart)) {
                 latestStart = 0
                 stopForeground(STOP_FOREGROUND_REMOVE)
@@ -121,14 +122,28 @@ class VideoDownloadService : Service() {
         }
     }
 
-    private suspend fun downloadEpisode(entry: DownloadEntry, supplied: EpisodeChoice?) {
+    private suspend fun download(entry: DownloadEntry, supplied: EpisodeChoice?) {
         val id = entry.id
-        val file = File(filesDir, "video-transfer/${UUID.randomUUID()}.mp4")
+        val output = File(filesDir, "video-transfer/${UUID.randomUUID()}.mp4")
         var published: Uri? = null
         try {
-            val resolved = entry.resolveForExport(supplied)
-            file.parentFile?.mkdirs()
-            export(resolved.video, id, file)
+            val previous = queue.sourceForResume(id)
+            var resolved = previous ?: if (entry.kind == DownloadKind.DIRECT) {
+                val link = queue.directLink(id) ?: throw SourceException("Paste the MP4 link again.")
+                EpisodeExport(ResolvedVideo(link), "${getString(R.string.app_name)}-$id.mp4", "AniWorld/Other")
+            } else entry.resolveForExport(supplied)
+            val file = try {
+                transfer(entry, resolved, output)
+            } catch (error: IOException) {
+                currentCoroutineContext().ensureActive()
+                if (previous == null) throw error
+                // A signed address retained across Pause may have expired. Resolve afresh once.
+                output.delete()
+                update(id, "Refreshing episode link…", entry.progress)
+                resolved = entry.resolveForExport(null)
+                transfer(entry, resolved, output)
+            }
+            currentCoroutineContext().ensureActive()
             update(id, "Saving video…")
             try {
                 // Capture the URI even if cancellation happens on the return to the main thread.
@@ -145,27 +160,38 @@ class VideoDownloadService : Service() {
             throw error
         } catch (error: Exception) {
             currentCoroutineContext().ensureActive()
-            queue.update(id, DownloadPhase.FAILED, error.userMessage())
+            if (error is ExpiredLink && entry.kind == DownloadKind.DIRECT) queue.forgetLink(id)
+            queue.update(id, DownloadPhase.FAILED, error.userMessage(), queue.get(id)?.progress)
         } finally {
             published?.let { runCatching { contentResolver.delete(it, null, null) } }
-            file.delete()
-            if (exports.remove(id, currentCoroutineContext().job)) schedule()
+            output.delete()
         }
     }
 
-    private fun enqueueDirect(url: String): Long {
-        val request = DownloadManager.Request(url.toUri())
-            .setTitle(getString(R.string.app_name))
-            .setMimeType("video/mp4")
-            .setDestinationInExternalPublicDir(
-                Environment.DIRECTORY_MOVIES, "AniWorld/Other/${getString(R.string.app_name)}-${UUID.randomUUID()}.mp4",
-            )
-            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-        return getSystemService(DownloadManager::class.java).enqueue(request)
+    private suspend fun transfer(entry: DownloadEntry, resolved: EpisodeExport, output: File): File {
+        val id = entry.id
+        currentCoroutineContext().ensureActive()
+        if (entry.kind == DownloadKind.EPISODE) queue.rememberSource(id, resolved)
+        val directory = queue.directory(entry)
+        directory.mkdirs()
+        return if (resolved.video.url.toUri().path.orEmpty().endsWith(".m3u8", true)) {
+            output.parentFile?.mkdirs()
+            export(resolved.video, id, output, directory)
+            output
+        } else withContext(Dispatchers.IO) {
+            transferMp4(resolved.video, directory) { percent, restarting ->
+                val action = if (restarting) "Source changed or cannot resume. Restarting" else "Downloading video"
+                withContext(Dispatchers.Main) {
+                    update(id, action + percent?.let { " · $it%" }.orEmpty(), percent)
+                }
+            }
+        }
     }
 
-    private suspend fun export(video: ResolvedVideo, id: String, file: File) {
+    private suspend fun export(video: ResolvedVideo, id: String, file: File, directory: File) {
         val finished = CompletableDeferred<Unit>()
+        val index = VodIndex()
+        val saved = queue.get(id)?.progress
         val http = DefaultHttpDataSource.Factory()
             .setUserAgent(EpisodeRepository.USER_AGENT)
             .setConnectTimeoutMs(15_000)
@@ -176,11 +202,15 @@ class VideoDownloadService : Service() {
             this,
             DefaultDecoderFactory.Builder(this).build(),
             Clock.DEFAULT,
-            DefaultMediaSourceFactory(this).setDataSourceFactory(http),
+            HlsMediaSource.Factory(HlsDataSourceFactory { type ->
+                val source = http.createDataSource()
+                if (type == C.DATA_TYPE_MEDIA) SegmentSource(source, directory, index) else source
+            }).setPlaylistParserFactory(index),
             DataSourceBitmapLoader(this),
         )
         val transformer = Transformer.Builder(this)
             .setAssetLoaderFactory(assets)
+            .setMuxerFactory(InAppMuxer.Factory.Builder().build())
             .addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                     finished.complete(Unit)
@@ -198,12 +228,12 @@ class VideoDownloadService : Service() {
             }).build()
         try {
             transformer.start(EditedMediaItem.Builder(MediaItem.fromUri(video.url)).build(), file.path)
-            update(id, "Downloading video…")
             val holder = ProgressHolder()
             while (!finished.isCompleted) {
-                if (transformer.getProgress(holder) == Transformer.PROGRESS_STATE_AVAILABLE) {
-                    update(id, "Downloading video · ${holder.progress}%", holder.progress)
-                }
+                val current = if (transformer.getProgress(holder) == Transformer.PROGRESS_STATE_AVAILABLE)
+                    holder.progress else null
+                val display = exportProgress(saved, current, index.reused, index.requested)
+                update(id, display.text, display.percent)
                 withTimeoutOrNull(1.seconds) { finished.await() }
             }
             finished.await()
@@ -245,7 +275,7 @@ class VideoDownloadService : Service() {
     }
 
     private fun update(id: String, message: String, progress: Int? = null) {
-        if (stopping || id !in exports) return
+        if (stopping || exports[id]?.isActive != true) return
         queue.update(id, DownloadPhase.RUNNING, message, progress)
         startForeground(NOTIFICATION_ID, notification(queue.entries.value))
     }
@@ -285,7 +315,8 @@ class VideoDownloadService : Service() {
 
     private fun interruptDownloads(message: String) {
         stopping = true
-        exports.keys.forEach { queue.update(it, DownloadPhase.INTERRUPTED, message) }
+        exports.keys.filter { queue.get(it)?.phase == DownloadPhase.RUNNING }
+            .forEach { queue.update(it, DownloadPhase.INTERRUPTED, message) }
         exports.clear()
         scope.cancel()
         queue.interruptQueued()
@@ -308,6 +339,7 @@ class VideoDownloadService : Service() {
         const val ENTRY_ID = "entryId"
         private const val NOTIFICATION_ID = 1
         private const val CHANNEL = "video_downloads"
+        const val PAUSE = "io.github.bl1eaker.aniworld.PAUSE"
         const val CANCEL = "io.github.bl1eaker.aniworld.CANCEL"
     }
 }

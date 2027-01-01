@@ -59,8 +59,17 @@ Already have a link? Open **Downloader → Link**, paste it, and tap **Find vide
 ### Managing the queue
 
 - **Parallel downloads** in Settings lets two videos download at once. The default is one. Turning the setting off lets both active downloads finish.
-- **Cancel** stops an active or waiting video. **Retry** restarts a stopped episode from the beginning. After a force stop, waiting episodes also need a retry. For a failed or cancelled direct MP4, paste the link again.
-- **Batch downloads** start in catalogue order and skip matching episodes already queued, running, or saved in the same language. To save a second copy, tap the episode title with no boxes checked.
+- **Pause** saves progress and frees a slot. **Resume** puts the video back in the queue. Paused jobs survive a restart and stay out of **Clear stopped**.
+- **Retry** attempts to reuse partial downloads after failure or interruption. For a direct MP4, paste the same link again when prompted after a restart or link expiry. Aniharbour keeps the link in memory only.
+- **Cancel** discards partial data. Retrying a cancelled download starts from zero. Removing stopped entries also discards their partial data.
+- In **Queue → Stopped**, **Remove** clears one entry immediately. **Clear stopped** asks for confirmation and removes only entries that were listed when the dialog opened and are still stopped. Saved videos stay in Library.
+- **Batch downloads** start in catalogue order and skip matching episodes already queued, running, paused, or saved in the same language. To save a second copy, tap the episode title with no boxes checked.
+
+MP4 resume needs a server that supports byte ranges and provides a matching strong ETag, which identifies the file version. Otherwise the transfer restarts.
+
+For HLS, **Processing saved segments** means Aniharbour is rebuilding the MP4 locally. The queue keeps the paused percentage until the export catches up. The last unfinished segment can download again. For supported on-demand playlists, renewed link signatures alone no longer invalidate completed segments. A different playlist, track or server can still require new downloads.
+
+Partial data uses private device storage until completion, cancellation or removal. HLS needs space for these segments, the temporary export and the final copy. Direct MP4s already handed to Android by a previous version keep their existing system controls.
 
 ## Library and storage
 
@@ -97,7 +106,7 @@ For command-line builds, set `ANIWORLD_RELEASE_STORE_FILE`, `ANIWORLD_RELEASE_ST
 ./gradlew :app:testDebugUnitTest :app:lintDebug
 ```
 
-The default tests use local fixtures. To check AniLight against the live services, run the following in a POSIX shell. This checks search, release lookup, episode listing, and English Sub resolution without saving a video.
+See the [feature test guide](tests/README.md) for mutation suites and device checks. The default tests use local fixtures. To check AniLight against the live services, run the following in a POSIX shell. This checks search, release lookup, episode listing, and English Sub resolution without saving a video.
 
 ```sh
 CHECK_ANILIGHT=1 ./gradlew :app:testDebugUnitTest --tests '*AniLightLiveTest' --rerun-tasks

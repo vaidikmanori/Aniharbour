@@ -1,0 +1,13 @@
+{
+  "source": "Resume.kt",
+  "mutations": [
+    {"name":"append at a different offset","find":"range.start == offset && ","replace":"","test":"onlyExactRemainingBytesWithMatchingValidatorCanAppend"},
+    {"name":"ignore changed validators","find":" && current == saved","replace":"","test":"onlyExactRemainingBytesWithMatchingValidatorCanAppend"},
+    {"name":"reuse a different byte range","find":"$position:$length:$url","replace":"$length:$url","test":"identitiesAreScopedToContentAndDoNotStoreSignedLinks"},
+    {"name":"accept incomplete segments","find":"size == expected","replace":"size <= expected","test":"onlyCompleteSegmentsSurviveAnInterruptedExport"},
+    {"name":"disable resume after pause","find":"phase == DownloadPhase.PAUSED || ","replace":"","test":"pauseReleasesSlotAndSurvivesRestartAndCleanup"},
+    {"name":"reuse a different timeline","find":":${segment.durationUs}:","replace":":","test":"aDifferentRenditionOrTimelineMustMiss"},
+    {"name":"miss refreshed signatures","find":"mediaAddress(segment.url)","replace":"segment.url","test":"refreshedSignaturesReuseTheFirstFivePercent"},
+    {"name":"reset progress during replay","find":"if (reused) return","replace":"if (false) return","test":"progressSeparatesLocalReplayFromActualRestart"}
+  ]
+}

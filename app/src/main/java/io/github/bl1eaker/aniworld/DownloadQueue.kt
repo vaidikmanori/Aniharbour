@@ -23,7 +23,7 @@ import java.io.IOException
 import java.util.UUID
 import kotlin.time.Duration.Companion.seconds
 
-enum class DownloadPhase { QUEUED, RUNNING, INTERRUPTED, FAILED, COMPLETED, CANCELLED }
+enum class DownloadPhase { QUEUED, RUNNING, PAUSED, INTERRUPTED, FAILED, COMPLETED, CANCELLED }
 enum class DownloadKind { EPISODE, DIRECT }
 
 data class DownloadEntry(
@@ -40,6 +40,7 @@ data class DownloadEntry(
     val fileName: String? = null,
     val folder: String? = null,
     val imported: Boolean = false,
+    val checkpoint: String = id,
 ) {
     // Older queue entries need no migration. Only stable, validated catalogue addresses are saved.
     val isAniLight: Boolean get() = kind == DownloadKind.EPISODE &&
@@ -57,7 +58,8 @@ internal fun restoreQueueEntries(items: List<DownloadEntry>): List<DownloadEntry
     when {
         entry.phase == DownloadPhase.RUNNING && entry.managerId == null -> entry.copy(
             phase = DownloadPhase.INTERRUPTED,
-            message = "Download interrupted. Tap Retry to resolve the episode again.",
+            message = if (entry.kind == DownloadKind.DIRECT) "Paste the MP4 link again to retry this download."
+                else "Download interrupted. Tap Retry to resolve the episode again.",
             progress = null,
         )
         entry.phase == DownloadPhase.QUEUED -> entry.interrupted()
@@ -107,7 +109,34 @@ class DownloadQueue private constructor(app: Context) {
         mutableParallel.value = enabled
     }
 
+    private val partials = app.noBackupFilesDir.resolve("download-parts")
+    private val directLinks = mutableMapOf<String, String>()
+    // A paused service may be destroyed. Keep its resolved episode only in this process.
+    private val episodeSources = mutableMapOf<String, EpisodeExport>()
+
+    @Synchronized
+    internal fun sourceForResume(id: String) = episodeSources[id]
+
+    @Synchronized
+    internal fun rememberSource(id: String, source: EpisodeExport) {
+        if (get(id)?.phase == DownloadPhase.RUNNING) episodeSources[id] = source
+    }
+
+    fun directory(entry: DownloadEntry) = partials.resolve(fingerprint(entry.checkpoint))
+
+    @Synchronized
+    fun directLink(id: String) = directLinks[id]
+
+    @Synchronized
+    fun forgetLink(id: String) { directLinks.remove(id) }
+
     init {
+        val retained = mutableEntries.value.filter { it.canRestart && it.phase != DownloadPhase.CANCELLED }
+            .mapTo(mutableSetOf()) { directory(it) }
+        val existing = partials.listFiles().orEmpty()
+        scope.launch {
+            existing.filterNot { it in retained }.forEach { it.deleteRecursively() }
+        }
         // A killed Media3 export cannot resume. Its private output is never a completed video.
         app.filesDir.resolve("video-transfer").listFiles()?.forEach { it.delete() }
         persist(mutableEntries.value)
@@ -152,6 +181,7 @@ class DownloadQueue private constructor(app: Context) {
             folder = if (parsed.episode) parsed.episodeFolder(choice.seriesTitle) else "AniWorld/Other",
         )
         replace(mutableEntries.value + entry)
+        if (kind == DownloadKind.DIRECT) directLinks[entry.id] = parsed.url.toASCIIString()
         return entry
     }
 
@@ -178,13 +208,37 @@ class DownloadQueue private constructor(app: Context) {
     fun get(id: String): DownloadEntry? = mutableEntries.value.firstOrNull { it.id == id }
 
     @Synchronized
-    fun retry(id: String): Boolean {
+    fun retry(id: String, link: String? = null): Boolean {
         val entry = get(id) ?: return false
-        if (entry.kind != DownloadKind.EPISODE || entry.phase !in setOf(
-                DownloadPhase.INTERRUPTED, DownloadPhase.FAILED, DownloadPhase.CANCELLED,
-            )) return false
-        update(id, DownloadPhase.QUEUED, "Queued for retry", progress = null)
+        if (!entry.canRestart) return false
+        if (entry.kind == DownloadKind.DIRECT) {
+            if (link != null) {
+                val input = runCatching { VideoInput.parse(link) }.getOrNull() ?: return false
+                if (input.episode) return false
+                directLinks[id] = input.url.toASCIIString()
+            }
+            if (id !in directLinks) return false
+        }
+        update(id, DownloadPhase.QUEUED, "Queued", progress = entry.progress)
         return true
+    }
+
+    @Synchronized
+    fun pause(id: String) {
+        val entry = get(id) ?: return
+        if (!entry.canPause) return
+        val percent = entry.progress?.let { " · $it%" }.orEmpty()
+        update(id, DownloadPhase.PAUSED, "Paused$percent", entry.progress)
+    }
+
+    @Synchronized
+    fun removeStopped(ids: Set<String>) {
+        val current = mutableEntries.value
+        val remaining = current.withoutStopped(ids)
+        if (remaining.size != current.size) {
+            replace(remaining)
+            current.filter { it.id in ids && it.phase.isStopped }.forEach { discard(it) }
+        }
     }
 
     @Synchronized
@@ -199,20 +253,30 @@ class DownloadQueue private constructor(app: Context) {
         val old = get(id) ?: return
         // Late Media3 callbacks must not turn a cancelled item into a completed one.
         if (old.phase == DownloadPhase.CANCELLED && phase != DownloadPhase.QUEUED) return
+        if (old.phase == DownloadPhase.PAUSED && phase !in setOf(DownloadPhase.QUEUED, DownloadPhase.CANCELLED)) return
         val updated = old.copy(phase = phase, message = message, progress = progress,
+            checkpoint = if (phase == DownloadPhase.CANCELLED) UUID.randomUUID().toString() else old.checkpoint,
             managerId = managerId ?: old.managerId, savedUri = savedUri?.toString() ?: old.savedUri)
         val next = mutableEntries.value.map { if (it.id == id) updated else it }
         if (old.phase != phase || old.managerId != updated.managerId || old.savedUri != updated.savedUri) {
             replace(next)
+            if (phase.isStopped || phase == DownloadPhase.COMPLETED) episodeSources.remove(id)
+            if (phase == DownloadPhase.CANCELLED || phase == DownloadPhase.COMPLETED) discard(old)
         } else {
             mutableEntries.value = next
         }
     }
 
+    private fun discard(entry: DownloadEntry) {
+        episodeSources.remove(entry.id)
+        directLinks.remove(entry.id)
+        scope.launch { directory(entry).deleteRecursively() }
+    }
+
     @Synchronized
     fun cancel(id: String) {
         val entry = get(id) ?: return
-        if (entry.phase !in setOf(DownloadPhase.QUEUED, DownloadPhase.RUNNING)) return
+        if (entry.phase !in setOf(DownloadPhase.QUEUED, DownloadPhase.RUNNING, DownloadPhase.PAUSED)) return
         entry.managerId?.let { manager.remove(it) }
         update(id, DownloadPhase.CANCELLED, "Download cancelled.")
     }
@@ -303,7 +367,10 @@ class DownloadQueue private constructor(app: Context) {
             val phase = runCatching { DownloadPhase.valueOf(item.getString("phase")) }.getOrNull()
                 ?: return@mapNotNull null
             DownloadEntry(
-                id = item.getString("id"), label = item.getString("label"), kind = kind,
+                id = item.getString("id"),
+                checkpoint = item.optString("checkpoint", item.getString("id")),
+                progress = item.optInt("progress", -1).takeIf { it in 0..100 },
+                label = item.getString("label"), kind = kind,
                 phase = phase, message = item.optString("message"),
                 episodeUrl = item.optString("episodeUrl").takeIf { it.isNotEmpty() },
                 languageId = item.optString("languageId").takeIf { it.isNotEmpty() },
@@ -321,6 +388,8 @@ class DownloadQueue private constructor(app: Context) {
         items.forEach { entry ->
             array.put(JSONObject().apply {
                 put("id", entry.id)
+                if (entry.checkpoint != entry.id) put("checkpoint", entry.checkpoint)
+                entry.progress?.let { put("progress", it) }
                 put("label", entry.label)
                 put("kind", entry.kind.name)
                 put("phase", entry.phase.name)

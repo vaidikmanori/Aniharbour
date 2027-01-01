@@ -14,8 +14,13 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.core.content.edit
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.imageLoader
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private val queue by lazy { DownloadQueue.get(this) }
@@ -45,8 +50,8 @@ class MainActivity : ComponentActivity() {
                     model::editQuery, model::search, model::switchSource, model::openTitle, model::openSeason,
                     { openAniLight(model.browse.value) }, model::retryAniLight,
                     model::backToResults, model::chooseEpisode, model::changeEpisode,
-                    model::checkEpisodes, ::downloadBatch, ::downloadVideo, ::cancelDownload, ::retryDownload, ::openVideo,
-                    ::shareVideo, ::deleteVideo,
+                    model::checkEpisodes, ::downloadBatch, ::downloadVideo, ::cancelDownload, ::pauseDownload, ::retryDownload,
+                    ::removeStopped, ::openVideo, ::shareVideo, ::deleteVideo,
                     { chooseDownloadFolder.launch(null) }, recovery::refresh, thumbnails::load,
                     parallel, queue::setParallelDownloads, posterCache,
                     setUnifiedSearch = { enabled ->
@@ -99,7 +104,7 @@ class MainActivity : ComponentActivity() {
             queueError()
             return false
         }
-        startDownloads(setOf(entry.id), choice.takeUnless { entry.isAniLight })
+        startDownloads(setOf(entry.id), choice.takeUnless { entry.isAniLight || entry.kind == DownloadKind.DIRECT })
         return true
     }
 
@@ -127,8 +132,30 @@ class MainActivity : ComponentActivity() {
             .putExtra(VideoDownloadService.ENTRY_ID, id))
     }
 
-    private fun retryDownload(id: String) {
-        if (queue.retry(id)) startDownloads(setOf(id))
+    private fun pauseDownload(id: String) {
+        startService(Intent(this, VideoDownloadService::class.java)
+            .setAction(VideoDownloadService.PAUSE)
+            .putExtra(VideoDownloadService.ENTRY_ID, id))
+    }
+
+    private fun retryDownload(id: String, link: String?): Boolean {
+        try {
+            if (!queue.retry(id, link)) return false
+            startDownloads(setOf(id))
+        } catch (_: IOException) {
+            queueError()
+        }
+        return true
+    }
+
+    private fun removeStopped(ids: Set<String>) {
+        lifecycleScope.launch {
+            try {
+                withContext(Dispatchers.IO) { queue.removeStopped(ids) }
+            } catch (_: IOException) {
+                queueError()
+            }
+        }
     }
 
     private fun openVideo(uri: Uri) {

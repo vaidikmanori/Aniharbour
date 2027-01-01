@@ -59,7 +59,9 @@ internal fun AniharbourScreen(
     startBatch: (EpisodeBatch) -> Boolean,
     start: (EpisodeChoice, String, String) -> Boolean,
     cancel: (String) -> Unit,
-    retry: (String) -> Unit,
+    pause: (String) -> Unit,
+    retry: (String, String?) -> Boolean,
+    removeStopped: (Set<String>) -> Unit,
     open: (Uri) -> Unit,
     share: (Uri) -> Unit,
     delete: (String) -> Unit,
@@ -137,8 +139,8 @@ internal fun AniharbourScreen(
                             lookup, browse, downloads, edit, find, select,
                             editQuery, search, switchSource, openTitle, openSeason,
                             openAniLight, retryAniLight, backToResults,
-                            chooseEpisode, changeEpisode, checkEpisodes, startBatch, start, cancel, retry,
-                            parallel, ::openSettings,
+                            chooseEpisode, changeEpisode, checkEpisodes, startBatch, start, cancel, pause, retry,
+                            removeStopped, parallel, ::openSettings,
                         )
                         LIBRARY -> CompletedLibrary(
                             downloads.filter { it.phase == DownloadPhase.COMPLETED },

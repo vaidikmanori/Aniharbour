@@ -12,7 +12,7 @@ data class EpisodeBatch(
     internal fun newEntries(existing: List<DownloadEntry>): List<DownloadEntry> {
         require(episodes.isNotEmpty())
         require(language in source.languages)
-        val skipPhases = setOf(DownloadPhase.QUEUED, DownloadPhase.RUNNING, DownloadPhase.COMPLETED)
+        val skipPhases = setOf(DownloadPhase.QUEUED, DownloadPhase.RUNNING, DownloadPhase.PAUSED, DownloadPhase.COMPLETED)
         val seen = existing.asSequence()
             .filter { it.languageId == language.siteId && it.phase in skipPhases }
             .mapNotNull { it.episodeUrl?.trimEnd('/') }
