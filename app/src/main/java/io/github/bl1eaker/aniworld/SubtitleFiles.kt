@@ -6,12 +6,13 @@ import java.io.IOException
 /** A directory belongs to exactly one queued episode and checkpoint, never to the whole series. */
 internal class SubtitleFiles(
     directory: File, mode: SubtitleMode, val background: SubtitleBackground = SubtitleBackground.BLACK,
+    val layout: SubtitleLayout = SubtitleLayout(),
 ) {
     val segments = directory.resolve("segments")
     val video = directory.resolve("source.mp4")
     private val text = directory.resolve("captions.vtt")
     val work = directory.resolve("processing.mp4")
-    val finished = directory.resolve("ready-${mode.outputKey(background)}.mp4")
+    val finished = directory.resolve("ready-${mode.outputKey(background, layout)}.mp4")
     val hasInputs get() = video.isFile && text.isFile
 
     // Install the completed video last. A process stop between writes leaves no usable pair.

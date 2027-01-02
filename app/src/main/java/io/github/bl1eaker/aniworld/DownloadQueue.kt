@@ -43,12 +43,14 @@ data class DownloadEntry(
     val checkpoint: String = id,
     val subtitleMode: SubtitleMode? = null,
     val subtitleBackground: SubtitleBackground = SubtitleBackground.BLACK,
+    val subtitleLayout: SubtitleLayout = SubtitleLayout(),
 ) {
     // Older queue entries need no migration. Only stable, validated catalogue addresses are saved.
     val isMiruro: Boolean get() = kind == DownloadKind.EPISODE &&
         episodeUrl?.startsWith(MiruroEpisode.PREFIX) == true
     val subtitleLabel: String get() = when (subtitleMode) {
-        SubtitleMode.BURN_IN -> "Burn in subtitles · ${subtitleBackground.label} background"
+        SubtitleMode.BURN_IN -> "Burn in subtitles · ${subtitleBackground.label} background · " +
+            "${subtitleLayout.size.label} · ${subtitleLayout.position.label}"
         else -> subtitleMode?.label ?: "English Sub"
     }
     val displayLabel: String get() = when {
@@ -123,6 +125,9 @@ class DownloadQueue private constructor(app: Context) {
     private val preferredSubtitles = MutableStateFlow(SubtitleSettings(
         SubtitleMode.fromPreference(preferences.getString("subtitle_mode", null)),
         SubtitleBackground.fromPreference(preferences.getString("subtitle_background", null)),
+        SubtitleLayout.restore(
+            preferences.getString("subtitle_size", null), preferences.getString("subtitle_position", null),
+        ),
     ))
     val subtitleSettings = preferredSubtitles.asStateFlow()
 
@@ -130,6 +135,8 @@ class DownloadQueue private constructor(app: Context) {
         preferences.edit {
             putString("subtitle_mode", settings.mode.name)
             putString("subtitle_background", settings.background.name)
+            putString("subtitle_size", settings.layout.size.name)
+            putString("subtitle_position", settings.layout.position.name)
         }
         preferredSubtitles.value = settings
     }
@@ -190,7 +197,7 @@ class DownloadQueue private constructor(app: Context) {
             val batch = EpisodeBatch(requireNotNull(choice.seriesTitle), listOf(AnimeEpisode(label, input)),
                 requireNotNull(choice.language), source, choice.subtitleMode, choice.subtitleBackground)
             // As with a single AniWorld episode, an explicit second copy is allowed.
-            val entry = batch.newEntries(emptyList()).single()
+            val entry = batch.newEntries(emptyList(), preferredSubtitles.value.layout).single()
             replace(mutableEntries.value + entry)
             return entry
         }
@@ -219,7 +226,7 @@ class DownloadQueue private constructor(app: Context) {
     @Synchronized
     fun enqueue(batch: EpisodeBatch): List<DownloadEntry> {
         val current = mutableEntries.value
-        val additions = batch.newEntries(current)
+        val additions = batch.newEntries(current, preferredSubtitles.value.layout)
         if (additions.isNotEmpty()) replace(current + additions)
         return additions
     }
@@ -262,7 +269,7 @@ class DownloadQueue private constructor(app: Context) {
         val entry = get(id) ?: return
         if (!entry.canPause) return
         if (entry.isMiruro && entry.subtitleMode != null) {
-            val files = SubtitleFiles(directory(entry), entry.subtitleMode, entry.subtitleBackground)
+            val files = SubtitleFiles(directory(entry), entry.subtitleMode, entry.subtitleBackground, entry.subtitleLayout)
             if (files.hasInputs && !files.finished.isFile) {
                 update(id, DownloadPhase.PAUSED, "Paused. Resume restarts subtitle processing using the downloaded video.")
                 return
@@ -411,6 +418,7 @@ class DownloadQueue private constructor(app: Context) {
                 id = item.getString("id"),
                 subtitleMode = SubtitleMode.entries.firstOrNull { it.name == item.optString("subtitleMode") },
                 subtitleBackground = SubtitleBackground.fromPreference(item.optString("subtitleBackground")),
+                subtitleLayout = SubtitleLayout.restore(item.optString("subtitleSize"), item.optString("subtitlePosition")),
                 checkpoint = item.optString("checkpoint", item.getString("id")),
                 progress = item.optInt("progress", -1).takeIf { it in 0..100 },
                 label = item.getString("label"), kind = kind,
@@ -434,6 +442,8 @@ class DownloadQueue private constructor(app: Context) {
                 entry.subtitleMode?.let {
                     put("subtitleMode", it.name)
                     put("subtitleBackground", entry.subtitleBackground.name)
+                    put("subtitleSize", entry.subtitleLayout.size.name)
+                    put("subtitlePosition", entry.subtitleLayout.position.name)
                 }
                 if (entry.checkpoint != entry.id) put("checkpoint", entry.checkpoint)
                 entry.progress?.let { put("progress", it) }

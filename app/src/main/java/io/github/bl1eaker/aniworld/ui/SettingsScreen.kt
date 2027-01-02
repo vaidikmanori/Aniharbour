@@ -13,6 +13,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.bl1eaker.aniworld.POSTER_CACHE_MIB
 import io.github.bl1eaker.aniworld.PosterCache
+import io.github.bl1eaker.aniworld.SubtitleMode
 import io.github.bl1eaker.aniworld.SubtitleSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -51,7 +52,13 @@ internal fun SettingsScreen(
         Text("Two downloads can use more bandwidth, battery and temporary storage.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Surface(shape = panelShape, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp)) { SubtitleOptions(subtitleSettings, setSubtitleSettings) }
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SubtitleOptions(subtitleSettings, setSubtitleSettings)
+                if (subtitleSettings.mode == SubtitleMode.BURN_IN) {
+                    HorizontalDivider()
+                    SubtitleStyleEditor(subtitleSettings, setSubtitleSettings)
+                }
+            }
         }
         Text("Storage", style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)

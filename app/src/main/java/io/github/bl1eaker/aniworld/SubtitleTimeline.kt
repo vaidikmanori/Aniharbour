@@ -5,9 +5,15 @@ import org.jsoup.parser.Parser
 enum class SubtitleMode(val label: String) {
     EMBED("Embed subtitles"), BURN_IN("Burn in subtitles");
 
-    // Keep existing ready-file names for older black burns and for all embedded tracks.
-    fun outputKey(background: SubtitleBackground): String =
-        if (this == BURN_IN && background == SubtitleBackground.TRANSPARENT) "BURN_IN_TRANSPARENT" else name
+    // Default sizing/positioning keeps older ready files usable. Players style embedded tracks.
+    fun outputKey(background: SubtitleBackground, layout: SubtitleLayout = SubtitleLayout()): String = buildString {
+        append(name)
+        if (this@SubtitleMode == BURN_IN && background == SubtitleBackground.TRANSPARENT) append("_TRANSPARENT")
+        if (this@SubtitleMode == BURN_IN) {
+            if (layout.size != SubtitleSize.MEDIUM) append("_${layout.size.name}")
+            if (layout.position != SubtitlePosition.BOTTOM) append("_${layout.position.name}")
+        }
+    }
 
     companion object {
         fun fromPreference(name: String?) = entries.firstOrNull { it.name == name } ?: EMBED
@@ -22,10 +28,43 @@ enum class SubtitleBackground(val label: String) {
     }
 }
 
+enum class SubtitleSize(val label: String, val scale: Float) {
+    SMALL("Small", 0.8f), MEDIUM("Medium", 1f), LARGE("Large", 1.25f)
+}
+
+enum class SubtitlePosition(val label: String, val inset: Float) {
+    BOTTOM("Bottom", 0.06f), RAISED("Raised", 0.18f), TOP("Top", 0.06f);
+
+    // Media3 uses normalized coordinates with +1 at the top. The preview uses pixels.
+    internal val overlayY get() = if (this == TOP) 1f else -1f
+    internal val frameY get() = overlayY * (1f - 2f * inset)
+
+    internal fun top(frameHeight: Float, textHeight: Float): Float =
+        (1f - frameY) * frameHeight / 2f - (1f - overlayY) * textHeight / 2f
+}
+
+data class SubtitleLayout(
+    val size: SubtitleSize = SubtitleSize.MEDIUM,
+    val position: SubtitlePosition = SubtitlePosition.BOTTOM,
+) : java.io.Serializable {
+    internal fun textSize(width: Int, height: Int) =
+        (minOf(height * 0.054f, width * 0.052f) * size.scale).coerceAtLeast(1f)
+
+    companion object {
+        fun restore(size: String?, position: String?) = SubtitleLayout(
+            SubtitleSize.entries.firstOrNull { it.name == size } ?: SubtitleSize.MEDIUM,
+            SubtitlePosition.entries.firstOrNull { it.name == position } ?: SubtitlePosition.BOTTOM,
+        )
+    }
+}
+
 data class SubtitleSettings(
     val mode: SubtitleMode,
-    val background: SubtitleBackground,
-) : java.io.Serializable
+    val background: SubtitleBackground = SubtitleBackground.BLACK,
+    val layout: SubtitleLayout = SubtitleLayout(),
+) : java.io.Serializable {
+    fun resetStyle() = SubtitleSettings(mode)
+}
 
 internal const val MAX_CAPTION_BYTES = 2 * 1024 * 1024
 internal data class SubtitleCue(val startMs: Long, val endMs: Long, val text: String)

@@ -35,9 +35,10 @@ Both live cases passed on 2 January 2027. The working providers required their d
 | Suite | Coverage |
 | --- | --- |
 | [Unit](subtitleexport/unit/SubtitleTimelineTest.kt) | Exclusive end times, overlaps, repeated layers, gaps, seeking, Unicode, SRT, WebVTT, malformed input, default mode and legacy background settings |
+| [Layout](subtitleexport/unit/SubtitleLayoutTest.kt) | Default size and position, font scaling, preview and Media3 anchors, reset while burning in |
 | [MP4 regression](subtitleexport/regression/LocalMp4Test.kt) | Preserved media offsets, track IDs, sample timing, unsupported containers and truncated input |
-| [Queue regression](subtitleexport/regression/SubtitleQueueTest.kt) | Per-job selection, legacy sources, duplicate checks, mode and background-specific ready files and interrupted inputs |
-| [Mutations](subtitleexport/mutation/cases.json) | Nine defects covering defaults, time conversion, gaps, overlap, size limits, duration checks and background matching |
+| [Queue regression](subtitleexport/regression/SubtitleQueueTest.kt) | Per-job selection, legacy sources, duplicate checks, ready files for each mode, background, font size and position, and interrupted inputs |
+| [Mutations](subtitleexport/mutation/cases.json) | Thirteen defects covering defaults, time conversion, gaps, overlap, size limits, duration, style matching, font scaling, placement and reset |
 
 For a repeatable [MP4 writer check](../app/src/test/java/io/github/bl1eaker/aniworld/SubtitleFixtureTest.kt), use a new temporary directory. The fixture contains silent AAC and a solid background. The test refuses to overwrite an existing output.
 
@@ -76,6 +77,22 @@ Expect `mov_text` in English (`eng`), four visible intervals and matching audio 
 5. Compare a complete authorized release against the same episode in an offline player on a physical phone. Check late seeks, audio sync and battery use.
 
 **2 January 2027.** On a disposable Android 16 emulator, both modes produced a single MP4 per job from retained test inputs and from a six-segment synthetic HLS stream in a separate test build. The original local MP4 and embedded output had identical compressed audio and video hashes. The HLS embed had identical decoded frames. Extracted burn-in frames matched the cue and gap checks. Headless mpv and VLC selected, disabled and re-enabled the English track and sought within the file. Force-stop during burn-in followed by Retry with the fixture server disconnected produced one completed entry. The Settings choice survived a relaunch. With parallel downloads enabled, a single Embed override and a two-episode Burn in batch produced three distinct MP4s. The final APK was also tested against an all-white video to check the dark backing behind each line. Physical phone performance, storage exhaustion and full live playback remain unverified.
+
+### Burn-in style checks
+
+1. On a disposable install, select **Settings → Downloads → English subtitles → Burn in subtitles**. The preview should start at Medium, Bottom and Black. Choose Transparent, Large and Top. Tap Light and Dark. The sample scene should change brightness, and the captions should keep the same style and position.
+2. Tap **Reset to defaults**. Check Black, Medium and Bottom, with Burn in still selected. Try Small and Raised. Reopen the app and verify that the saved style survived. Embedded tracks should hide these controls.
+3. Use the local HTTPS fixture described above. For a direct comparison with the preview, use the two sample lines “Meet me by the lake” and “before the last train.” Select Large and Top in Settings, then queue one episode. Change to Small and Raised for the next batch. The first item should keep its settings. Check that the episode and batch dialogs still offer the existing mode and background choices.
+4. Compare the saved MP4s at the same time during the sample dialogue and in a gap. The top block starts 6% down the frame. A raised block ends 18% above the bottom. Bottom ends 6% above the bottom. Allow for font padding and pixel rounding. Legacy entries without style fields should retain the original Medium and Bottom.
+
+**Style verification on 2 January 2027.** The Android 16 emulator showed all three text sizes and positions, both preview lighting choices, and reset to Black, Medium and Bottom. The debug APK resumed three generated 640 × 360 videos, including a legacy job without layout fields. The [saved frames](../docs/images/subtitle-positions.png) showed 22 pixels of top margin for Large at the top, 65 pixels of bottom margin for Small raised and 22 pixels of bottom margin for the legacy Medium placement. The text cleared during gaps. In an isolated local HTTPS build, the first episode retained Large and Top after changing Settings and relaunching. Both subsequent batch entries used Small and Raised. Decoded frames confirmed the same margins.
+
+With `SUBTITLE_FIXTURE` pointing to a fresh generated fixture directory, 135 tests passed and the three opt-in live provider checks were skipped. The debug APK built, lint reported zero errors and ten version warnings, and the subtitle suite detected 13 of 13 mutations.
+
+```sh
+SUBTITLE_FIXTURE="$fixture" ./gradlew --offline :app:testDebugUnitTest --rerun :app:lintDebug :app:assembleDebug --quiet
+python3 tests/mutate.py subtitleexport
+```
 
 ### Burn-in background checks
 

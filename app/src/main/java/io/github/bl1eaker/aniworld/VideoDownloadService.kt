@@ -164,7 +164,7 @@ class VideoDownloadService : Service() {
     private suspend fun prepare(entry: DownloadEntry, supplied: EpisodeChoice?, output: File): Prepared {
         val id = entry.id
         val subtitles = if (entry.isMiruro) {
-            SubtitleFiles(queue.directory(entry), requireNotNull(entry.subtitleMode), entry.subtitleBackground)
+            SubtitleFiles(queue.directory(entry), requireNotNull(entry.subtitleMode), entry.subtitleBackground, entry.subtitleLayout)
         } else null
         if (subtitles == null || (!subtitles.finished.isFile && !subtitles.hasInputs)) {
             if (subtitles != null) update(id, "Fetching video and English subtitles…", entry.progress)
@@ -228,7 +228,7 @@ class VideoDownloadService : Service() {
                 SubtitleMode.BURN_IN -> {
                     if (encoder.isLocked) update(id, "Waiting to burn in subtitles…")
                     encoder.withLock {
-                        val captions = CaptionOverlay(timeline, files.background)
+                        val captions = CaptionOverlay(timeline, files.background, files.layout)
                         val overlay = OverlayEffect(listOf(captions))
                         val item = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(files.video)))
                             .setEffects(Effects(emptyList(), listOf(overlay))).build()

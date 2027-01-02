@@ -20,6 +20,20 @@ Choose **Burn in subtitles → Subtitle background** in Settings, or change the 
 
 For example, a transparent version of *Bakuman* can be queued even when a black-background copy exists. Both use the same source video and captions during a retry, but each style has its own finished file. Changing Settings cannot restyle an MP4 that has already been encoded.
 
+## Preview, size and position
+
+Open **Settings → Downloads → English subtitles → Burn in subtitles**. Use the Light and Dark preview controls to check contrast on the app’s local artwork. They change only the sample scene. No episode request or video encode is needed. The preview uses the same text renderer and placement rules as export, with a 16∶9 sample frame. The actual release can have a different aspect ratio, longer lines or a busier picture.
+
+- **Font size** offers Small (80%), Medium (100%) and Large (125%) relative to the previous caption size. Long lines still wrap. Very tall blocks shrink to stay in frame.
+- **Position** places the caption block 6% up from the bottom, 18% up when Raised, or 6% down from the top. The whole block moves together when dialogue overlaps.
+- **Reset to defaults** restores Black, Medium and Bottom without turning off burn-in.
+
+These frames show Large at the top, Small raised and Medium at the bottom, from left to right. All three came from the same generated video and caption text.
+
+![Three MP4 exports showing the different caption positions and sizes](images/subtitle-positions.png)
+
+Size and position live in Settings. The existing mode and background overrides remain available for one episode or batch. Queueing captures the current size and position for each entry. Later changes leave paused, retrying and completed jobs alone. The queue distinguishes different burn-in styles during duplicate checks and when reusing a finished private output. Medium and Bottom preserve existing output names. Embedded tracks use the player’s styling and ignore all burn-in style choices.
+
 ## Which episodes qualify
 
 The [Miruro resolver](../app/src/main/java/io/github/bl1eaker/aniworld/MiruroRepository.kt) checks the requested episode number and looks for a video playlist and English dialogue captions from the same soft-sub provider. It reads page data without executing scripts. It checks known HTTPS hosts, provider referrers, response limits, WebVTT cues and the HLS playlist before starting video transfer. If a pair fails these checks, another provider must supply its own complete pair. The queue stores the release and episode address, language and mode. Signed media addresses stay in memory.

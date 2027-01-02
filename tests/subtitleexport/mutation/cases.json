@@ -1,9 +1,13 @@
 {
   "source": "SubtitleTimeline.kt",
   "mutations": [
+    {"name":"forget raised placement","find":"0.18f","replace":"0.06f","test":"previewAndExportUseTheSameAnchorsForMultilineText"},
+    {"name":"ignore font size","find":"* size.scale","replace":"* 1f","test":"sizesScaleFromTheExistingCaptionHeightAndRespectWidth"},
+    {"name":"reset to embed","find":"resetStyle() = SubtitleSettings(mode)","replace":"resetStyle() = SubtitleSettings(SubtitleMode.EMBED)","test":"resettingStyleKeepsBurnInEnabled"},
+    {"name":"reuse a burn at the wrong position","find":"layout.position != SubtitlePosition.BOTTOM","replace":"false","test":"readyFilesDistinguishBurnLayoutsAndRetainDefaultFileNames"},
     {"name":"lose the legacy black background","find":"?: BLACK","replace":"?: TRANSPARENT","test":"missingAndUnknownBackgroundsPreserveBlackBurns"},
     {"name":"reuse black output for transparent burns","find":"background == SubtitleBackground.TRANSPARENT","replace":"false","test":"retryNeverPublishesACompletedBurnFromTheOtherBackground"},
-    {"name":"treat embedded backgrounds as different files","find":"this == BURN_IN && ","replace":"","test":"embeddedDownloadsIgnoreBackgroundWhenMatching"},
+    {"name":"treat embedded backgrounds as different files","find":"this@SubtitleMode == BURN_IN && ","replace":"","test":"embeddedDownloadsIgnoreBackgroundWhenMatching"},
     {"name":"make captions permanent by default","find":"?: EMBED","replace":"?: BURN_IN","test":"missingAndUnknownSettingsDefaultToEmbed"},
     {"name":"linger in a gap","find":"ms < cue.endMs","replace":"ms <= cue.endMs","test":"gapsAndEndsAreEmptyEvenAfterSeeking"},
     {"name":"drop overlap","find":"active.keys.joinToString","replace":"active.keys.take(1).joinToString","test":"overlapsPreserveBothLinesWithoutRepeatingStylingLayers"},

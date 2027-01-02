@@ -65,6 +65,8 @@ Open **Settings → Downloads → English subtitles** to choose your default. Yo
 - **Burn in subtitles** makes the text permanent. It works even if your player ignores text tracks. Re-encoding takes longer, uses more battery and can reduce quality.
 - When you select **Burn in subtitles**, choose a **Subtitle background**. **Black** keeps the existing dark box behind each line. **Transparent** uses white letters with a thin black outline and leaves the picture visible between them. You can change this for a single episode or batch. Queued and saved videos keep their original look.
 
+To adjust burned-in captions, open **Settings → Downloads → English subtitles → Burn in subtitles**. Try Small, Medium or Large text at the Bottom, Raised or Top position. Switch the preview between Light and Dark to check contrast. **Reset to defaults** restores Black, Medium and Bottom while keeping Burn in enabled. Size and position apply to future jobs, including batches. Episode and batch dialogs still let you override the mode and background.
+
 Availability is checked when the episode starts. If no matching English track is available, the job stops. If processing is interrupted, Retry can reuse the downloaded video and captions. Local encoding starts again from the first frame. See [how subtitle export works](docs/subtitle-burn-in.md).
 
 ### Managing the queue
@@ -74,7 +76,7 @@ Availability is checked when the episode starts. If no matching English track is
 - **Retry** attempts to reuse partial downloads after failure or interruption. For a direct MP4, paste the same link again when prompted after a restart or link expiry. Aniharbour keeps the link in memory only.
 - **Cancel** discards partial data. Retrying a cancelled download starts from zero. Removing stopped entries also discards their partial data.
 - In **Queue → Stopped**, **Remove** clears one entry immediately. **Clear stopped** asks for confirmation and removes only entries that were listed when the dialog opened and are still stopped. Saved videos stay in Library.
-- **Batch downloads** start in catalogue order and skip matching episodes already queued, running, paused, or saved in the same language, subtitle mode and, for burned-in captions, background. To save a second copy, tap the episode title with no boxes checked.
+- **Batch downloads** start in catalogue order and skip matching episodes already queued, running, paused, or saved in the same language, subtitle mode and, for burned-in captions, background, size and position. To save a second copy, tap the episode title with no boxes checked.
 
 MP4 resume needs a server that supports byte ranges and provides a matching strong ETag, which identifies the file version. Otherwise the transfer restarts.
 

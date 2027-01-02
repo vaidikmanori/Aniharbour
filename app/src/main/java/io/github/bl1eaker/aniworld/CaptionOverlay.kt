@@ -14,27 +14,26 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.BitmapOverlay
 import androidx.media3.effect.OverlaySettings
 
-/** Render only when the visible text changes. Keep the baseline within the bottom safe area. */
+/** Render only when the visible text changes. Anchor the full block inside the selected edge. */
 @androidx.annotation.OptIn(UnstableApi::class)
 internal class CaptionOverlay(
     private val timeline: SubtitleTimeline,
     private val background: SubtitleBackground,
+    private val layout: SubtitleLayout,
 ) : BitmapOverlay() {
     @Volatile var rendered = false
         private set
-    private var width = 1
-    private var height = 1
+    private lateinit var renderer: CaptionRenderer
     private var lastText = ""
     private val blank = createBitmap(1, 1)
     private var image = blank
     private val anchor = OverlaySettings.Builder()
-        .setOverlayFrameAnchor(0f, -1f)
-        .setBackgroundFrameAnchor(0f, -0.88f)
+        .setOverlayFrameAnchor(0f, layout.position.overlayY)
+        .setBackgroundFrameAnchor(0f, layout.position.frameY)
         .build()
 
     override fun configure(videoSize: Size) {
-        width = (videoSize.width * 0.9f).toInt().coerceAtLeast(1)
-        height = videoSize.height
+        renderer = CaptionRenderer(videoSize.width, videoSize.height, background, layout)
         image = blank
         lastText = ""
     }
@@ -45,24 +44,34 @@ internal class CaptionOverlay(
         val text = timeline.textAt(presentationTimeUs)
         if (lastText == text) return image
         lastText = text
-        image = if (text.isEmpty()) blank else render(text).also { rendered = true }
+        image = if (text.isEmpty()) blank else renderer.render(text).also { rendered = true }
         return image
     }
+}
 
-    private fun render(text: String): Bitmap {
+/** Both the settings preview and the export use the same bounds, layout, outline and line boxes. */
+internal class CaptionRenderer(
+    frameWidth: Int,
+    private val height: Int,
+    private val background: SubtitleBackground,
+    private val layout: SubtitleLayout,
+) {
+    private val width = (frameWidth * 0.9f).toInt().coerceAtLeast(1)
+
+    fun render(text: String): Bitmap {
         val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = Typeface.DEFAULT_BOLD
-            textSize = minOf(height * 0.054f, width * 0.052f).coerceAtLeast(1f)
+            textSize = layout.textSize(width, height)
             color = Color.WHITE
         }
-        fun layout() = StaticLayout.Builder.obtain(text, 0, text.length, paint, width)
+        fun arrange() = StaticLayout.Builder.obtain(text, 0, text.length, paint, width)
             .setAlignment(Layout.Alignment.ALIGN_CENTER).build()
-        var lines = layout()
+        var lines = arrange()
         while (lines.height > height * 0.6 && paint.textSize > 10f) {
             paint.textSize *= 0.85f
-            lines = layout()
+            lines = arrange()
         }
-        require(lines.height <= height) { "Caption is too long to fit. Try Embed subtitles." }
+        require(lines.height <= height * (1f - layout.position.inset)) { "Caption is too long to fit. Try Embed subtitles." }
         return createBitmap(width, lines.height).also {
             val canvas = Canvas(it)
             when (background) {

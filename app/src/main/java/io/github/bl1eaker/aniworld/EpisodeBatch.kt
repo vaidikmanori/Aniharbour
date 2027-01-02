@@ -11,15 +11,17 @@ data class EpisodeBatch(
     val subtitleMode: SubtitleMode? = null,
     val subtitleBackground: SubtitleBackground = SubtitleBackground.BLACK,
 ) {
-    internal fun newEntries(existing: List<DownloadEntry>): List<DownloadEntry> {
+    internal fun newEntries(
+        existing: List<DownloadEntry>, layout: SubtitleLayout = SubtitleLayout(),
+    ): List<DownloadEntry> {
         require(episodes.isNotEmpty())
         require(language in source.languages)
         val mode = if (source == CatalogueSource.MIRURO) subtitleMode ?: SubtitleMode.EMBED else null
-        val output = mode?.outputKey(subtitleBackground)
+        val output = mode?.outputKey(subtitleBackground, layout)
         val skipPhases = setOf(DownloadPhase.QUEUED, DownloadPhase.RUNNING, DownloadPhase.PAUSED, DownloadPhase.COMPLETED)
         val seen = existing.asSequence()
             .filter { it.languageId == language.siteId && it.phase in skipPhases }
-            .filter { it.subtitleMode?.outputKey(it.subtitleBackground) == output }
+            .filter { it.subtitleMode?.outputKey(it.subtitleBackground, it.subtitleLayout) == output }
             .mapNotNull { it.episodeUrl?.trimEnd('/') }
             .toMutableSet()
 
@@ -58,6 +60,7 @@ data class EpisodeBatch(
                 episodeUrl = address,
                 languageId = language.siteId,
                 subtitleMode = mode,
+                subtitleLayout = if (mode == null) SubtitleLayout() else layout,
                 subtitleBackground = if (mode == null) SubtitleBackground.BLACK else subtitleBackground,
                 fileName = fileName,
                 folder = folder,

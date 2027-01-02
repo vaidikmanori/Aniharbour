@@ -86,4 +86,31 @@ class SubtitleQueueTest {
         assertEquals(SubtitleFiles(dir, SubtitleMode.EMBED).finished,
             SubtitleFiles(dir, SubtitleMode.EMBED, SubtitleBackground.TRANSPARENT).finished)
     }
+
+    @Test fun aQueuedBatchRetainsItsOwnLayoutAndOnlyMatchesIdenticalBurns() {
+        val style = SubtitleLayout(SubtitleSize.LARGE, SubtitlePosition.RAISED)
+        val burn = batch.copy(subtitleMode = SubtitleMode.BURN_IN)
+        val jobs = burn.newEntries(emptyList(), style)
+        assertEquals(listOf(style, style), jobs.map { it.subtitleLayout })
+        val paused = restoreQueueEntries(jobs.map { it.copy(phase = DownloadPhase.PAUSED) })
+        assertTrue(burn.newEntries(paused, style).isEmpty())
+        assertEquals(2, burn.newEntries(paused, style.copy(size = SubtitleSize.SMALL)).size)
+        assertEquals(2, burn.newEntries(paused, style.copy(position = SubtitlePosition.TOP)).size)
+        assertTrue(paused.all { it.subtitleLayout == style })
+        assertTrue(batch.newEntries(batch.newEntries(emptyList()), style).isEmpty())
+    }
+
+    @Test fun readyFilesDistinguishBurnLayoutsAndRetainDefaultFileNames() {
+        val dir = temp.newFolder()
+        val outputs = SubtitleSize.entries.flatMap { size ->
+            SubtitlePosition.entries.map { position ->
+                SubtitleFiles(dir, SubtitleMode.BURN_IN, SubtitleBackground.TRANSPARENT,
+                    SubtitleLayout(size, position)).finished.name
+            }
+        }
+        assertEquals(9, outputs.distinct().size)
+        assertTrue("ready-BURN_IN_TRANSPARENT.mp4" in outputs)
+        val layout = SubtitleLayout(SubtitleSize.SMALL, SubtitlePosition.TOP)
+        assertEquals("ready-EMBED.mp4", SubtitleFiles(dir, SubtitleMode.EMBED, layout = layout).finished.name)
+    }
 }
