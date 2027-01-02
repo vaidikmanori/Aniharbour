@@ -41,8 +41,21 @@ data class DownloadEntry(
     val folder: String? = null,
     val imported: Boolean = false,
     val checkpoint: String = id,
+    val subtitleMode: SubtitleMode? = null,
+    val subtitleBackground: SubtitleBackground = SubtitleBackground.BLACK,
 ) {
     // Older queue entries need no migration. Only stable, validated catalogue addresses are saved.
+    val isMiruro: Boolean get() = kind == DownloadKind.EPISODE &&
+        episodeUrl?.startsWith(MiruroEpisode.PREFIX) == true
+    val subtitleLabel: String get() = when (subtitleMode) {
+        SubtitleMode.BURN_IN -> "Burn in subtitles · ${subtitleBackground.label} background"
+        else -> subtitleMode?.label ?: "English Sub"
+    }
+    val displayLabel: String get() = when {
+        isMiruro -> "Miruro · $label · $subtitleLabel"
+        isAniLight -> "AniLight · $label"
+        else -> label
+    }
     val isAniLight: Boolean get() = kind == DownloadKind.EPISODE &&
         episodeUrl?.startsWith(AniLightEpisode.PREFIX) == true
 }
@@ -58,8 +71,11 @@ internal fun restoreQueueEntries(items: List<DownloadEntry>): List<DownloadEntry
     when {
         entry.phase == DownloadPhase.RUNNING && entry.managerId == null -> entry.copy(
             phase = DownloadPhase.INTERRUPTED,
-            message = if (entry.kind == DownloadKind.DIRECT) "Paste the MP4 link again to retry this download."
-                else "Download interrupted. Tap Retry to resolve the episode again.",
+            message = when {
+                entry.kind == DownloadKind.DIRECT -> "Paste the MP4 link again to retry this download."
+                entry.isMiruro -> "Interrupted. Retry reuses saved files and restarts any unfinished subtitle processing."
+                else -> "Download interrupted. Tap Retry to resolve the episode again."
+            },
             progress = null,
         )
         entry.phase == DownloadPhase.QUEUED -> entry.interrupted()
@@ -103,6 +119,20 @@ class DownloadQueue private constructor(app: Context) {
     val entries = mutableEntries.asStateFlow()
     private val mutableParallel = MutableStateFlow(preferences.getBoolean("parallel_downloads", false))
     val parallelDownloads = mutableParallel.asStateFlow()
+
+    private val preferredSubtitles = MutableStateFlow(SubtitleSettings(
+        SubtitleMode.fromPreference(preferences.getString("subtitle_mode", null)),
+        SubtitleBackground.fromPreference(preferences.getString("subtitle_background", null)),
+    ))
+    val subtitleSettings = preferredSubtitles.asStateFlow()
+
+    fun setSubtitleSettings(settings: SubtitleSettings) {
+        preferences.edit {
+            putString("subtitle_mode", settings.mode.name)
+            putString("subtitle_background", settings.background.name)
+        }
+        preferredSubtitles.value = settings
+    }
 
     fun setParallelDownloads(enabled: Boolean) {
         preferences.edit { putBoolean("parallel_downloads", enabled) }
@@ -154,10 +184,11 @@ class DownloadQueue private constructor(app: Context) {
 
     @Synchronized
     fun enqueue(choice: EpisodeChoice, input: String, label: String): DownloadEntry {
-        if (choice.provider == CatalogueSource.ANILIGHT.label) {
+        val source = CatalogueSource.entries.firstOrNull { it.label == choice.provider }
+        if (source == CatalogueSource.ANILIGHT || source == CatalogueSource.MIRURO) {
             require(input == choice.url)
             val batch = EpisodeBatch(requireNotNull(choice.seriesTitle), listOf(AnimeEpisode(label, input)),
-                requireNotNull(choice.language), CatalogueSource.ANILIGHT)
+                requireNotNull(choice.language), source, choice.subtitleMode, choice.subtitleBackground)
             // As with a single AniWorld episode, an explicit second copy is allowed.
             val entry = batch.newEntries(emptyList()).single()
             replace(mutableEntries.value + entry)
@@ -208,7 +239,7 @@ class DownloadQueue private constructor(app: Context) {
     fun get(id: String): DownloadEntry? = mutableEntries.value.firstOrNull { it.id == id }
 
     @Synchronized
-    fun retry(id: String, link: String? = null): Boolean {
+    fun retry(id: String, link: String? = null, mode: SubtitleMode? = null): Boolean {
         val entry = get(id) ?: return false
         if (!entry.canRestart) return false
         if (entry.kind == DownloadKind.DIRECT) {
@@ -219,7 +250,10 @@ class DownloadQueue private constructor(app: Context) {
             }
             if (id !in directLinks) return false
         }
-        update(id, DownloadPhase.QUEUED, "Queued", progress = entry.progress)
+        if (mode != null && entry.isMiruro && mode != entry.subtitleMode) {
+            val next = entry.copy(phase = DownloadPhase.QUEUED, message = "Queued", progress = null, subtitleMode = mode)
+            replace(mutableEntries.value.map { if (it.id == id) next else it })
+        } else update(id, DownloadPhase.QUEUED, "Queued", progress = entry.progress)
         return true
     }
 
@@ -227,6 +261,13 @@ class DownloadQueue private constructor(app: Context) {
     fun pause(id: String) {
         val entry = get(id) ?: return
         if (!entry.canPause) return
+        if (entry.isMiruro && entry.subtitleMode != null) {
+            val files = SubtitleFiles(directory(entry), entry.subtitleMode, entry.subtitleBackground)
+            if (files.hasInputs && !files.finished.isFile) {
+                update(id, DownloadPhase.PAUSED, "Paused. Resume restarts subtitle processing using the downloaded video.")
+                return
+            }
+        }
         val percent = entry.progress?.let { " · $it%" }.orEmpty()
         update(id, DownloadPhase.PAUSED, "Paused$percent", entry.progress)
     }
@@ -368,6 +409,8 @@ class DownloadQueue private constructor(app: Context) {
                 ?: return@mapNotNull null
             DownloadEntry(
                 id = item.getString("id"),
+                subtitleMode = SubtitleMode.entries.firstOrNull { it.name == item.optString("subtitleMode") },
+                subtitleBackground = SubtitleBackground.fromPreference(item.optString("subtitleBackground")),
                 checkpoint = item.optString("checkpoint", item.getString("id")),
                 progress = item.optInt("progress", -1).takeIf { it in 0..100 },
                 label = item.getString("label"), kind = kind,
@@ -388,6 +431,10 @@ class DownloadQueue private constructor(app: Context) {
         items.forEach { entry ->
             array.put(JSONObject().apply {
                 put("id", entry.id)
+                entry.subtitleMode?.let {
+                    put("subtitleMode", it.name)
+                    put("subtitleBackground", entry.subtitleBackground.name)
+                }
                 if (entry.checkpoint != entry.id) put("checkpoint", entry.checkpoint)
                 entry.progress?.let { put("progress", it) }
                 put("label", entry.label)

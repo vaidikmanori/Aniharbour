@@ -25,7 +25,7 @@ internal fun WelcomePanel(active: Int, saved: Int, onDownload: () -> Unit, onLib
         Text(stringResource(R.string.welcome_title, stringResource(R.string.app_name)),
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold)
-        Text("Browse AniWorld or try AniLight (experimental). Save episodes or a whole season to watch offline.",
+        Text("Browse AniWorld or try AniLight and Miruro (experimental). Save episodes or a whole season to watch offline.",
             style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     DestinationCard("Downloader",

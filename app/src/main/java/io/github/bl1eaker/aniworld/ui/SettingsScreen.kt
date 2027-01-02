@@ -13,6 +13,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.bl1eaker.aniworld.POSTER_CACHE_MIB
 import io.github.bl1eaker.aniworld.PosterCache
+import io.github.bl1eaker.aniworld.SubtitleSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -23,6 +24,8 @@ internal fun SettingsScreen(
     unifiedSearch: Boolean,
     setUnifiedSearch: (Boolean) -> Unit,
     posterCache: PosterCache,
+    subtitleSettings: SubtitleSettings,
+    setSubtitleSettings: (SubtitleSettings) -> Unit,
 ) {
     Column(
         Modifier.widthIn(max = 600.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
@@ -31,7 +34,7 @@ internal fun SettingsScreen(
         Text("Browse", style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
         Surface(shape = panelShape, modifier = Modifier.fillMaxWidth()) {
-            SettingSwitch("Unified search", "Search AniWorld and AniLight together. Each result shows its source.",
+            SettingSwitch("Unified search", "Search AniWorld, AniLight and Miruro together. Each result shows its source.",
                 unifiedSearch, setUnifiedSearch)
         }
         Text("Downloads", style = MaterialTheme.typography.titleMedium,
@@ -47,6 +50,9 @@ internal fun SettingsScreen(
         }
         Text("Two downloads can use more bandwidth, battery and temporary storage.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Surface(shape = panelShape, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp)) { SubtitleOptions(subtitleSettings, setSubtitleSettings) }
+        }
         Text("Storage", style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
         PosterCacheSettings(posterCache)

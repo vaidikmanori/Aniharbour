@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
             val lookup by model.state.collectAsState()
             val browse by model.browse.collectAsState()
             val downloads by queue.entries.collectAsState()
+            val subtitleSettings by queue.subtitleSettings.collectAsState()
             val parallel by queue.parallelDownloads.collectAsState()
             val recoveryState by recovery.state.collectAsState()
             AniharbourTheme {
@@ -53,7 +54,7 @@ class MainActivity : ComponentActivity() {
                     model::checkEpisodes, ::downloadBatch, ::downloadVideo, ::cancelDownload, ::pauseDownload, ::retryDownload,
                     ::removeStopped, ::openVideo, ::shareVideo, ::deleteVideo,
                     { chooseDownloadFolder.launch(null) }, recovery::refresh, thumbnails::load,
-                    parallel, queue::setParallelDownloads, posterCache,
+                    parallel, queue::setParallelDownloads, posterCache, subtitleSettings, queue::setSubtitleSettings,
                     setUnifiedSearch = { enabled ->
                         settings.edit { putBoolean("unified_search", enabled) }
                         model.setUnifiedSearch(enabled)
@@ -104,7 +105,7 @@ class MainActivity : ComponentActivity() {
             queueError()
             return false
         }
-        startDownloads(setOf(entry.id), choice.takeUnless { entry.isAniLight || entry.kind == DownloadKind.DIRECT })
+        startDownloads(setOf(entry.id), choice.takeUnless { entry.isAniLight || entry.isMiruro || entry.kind == DownloadKind.DIRECT })
         return true
     }
 
@@ -138,9 +139,9 @@ class MainActivity : ComponentActivity() {
             .putExtra(VideoDownloadService.ENTRY_ID, id))
     }
 
-    private fun retryDownload(id: String, link: String?): Boolean {
+    private fun retryDownload(id: String, link: String?, mode: SubtitleMode?): Boolean {
         try {
-            if (!queue.retry(id, link)) return false
+            if (!queue.retry(id, link, mode)) return false
             startDownloads(setOf(id))
         } catch (_: IOException) {
             queueError()

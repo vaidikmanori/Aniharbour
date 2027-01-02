@@ -109,7 +109,8 @@ internal fun CompletedLibrary(
                             Column(Modifier.weight(1f)) {
                                 Text(entry.fileName ?: entry.label, style = MaterialTheme.typography.titleSmall)
                                 EpisodeLanguage.entries.find { it.siteId == entry.languageId }?.let {
-                                    Text(if (entry.isAniLight) "AniLight · ${it.label}" else it.label,
+                                    Text(if (entry.isMiruro) "Miruro · ${entry.subtitleLabel}"
+                                        else if (entry.isAniLight) "AniLight · ${it.label}" else it.label,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.primary)
                                 }

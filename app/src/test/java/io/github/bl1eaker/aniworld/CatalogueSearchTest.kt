@@ -41,7 +41,8 @@ class CatalogueSearchTest {
         val extra = first.copy(name = "Bakuman special", url = first.url + "-special")
         val results = withTimeout(5.seconds) {
             searchCatalogues(unified.query, unified.searchSources) { source ->
-                if (source == world) fake { releaseWorld.await(); listOf(first, extra) }
+                if (source == CatalogueSource.MIRURO) fake { emptyList() }
+                else if (source == world) fake { releaseWorld.await(); listOf(first, extra) }
                 else fake { listOf(second) }
             }.onEach { partial ->
                 if (partial.busy && partial.items.isNotEmpty()) {
@@ -64,7 +65,7 @@ class CatalogueSearchTest {
                     listOf(if (source == world) first else second)
                 }
             }.last()
-            assertNotEquals(failed, results.items.single().source)
+            assertEquals(CatalogueSource.entries.toSet() - failed, results.items.map { it.source }.toSet())
             assertTrue(results.message.contains(failed.label))
             assertTrue(results.message.contains("Unavailable"))
             assertFalse(results.busy)

@@ -16,7 +16,7 @@ import org.junit.Test
 class AniLightRetryTest {
     private val light = FakeCatalogue()
     private val world = FakeCatalogue()
-    private val model = DownloadViewModel(unifiedSearch = true, aniWorld = world, aniLight = light)
+    private val model = DownloadViewModel(unifiedSearch = true, aniWorld = world, aniLight = light, miruro = FakeCatalogue())
     private val state get() = model.browse.value
 
     @Before fun setup() = Dispatchers.setMain(StandardTestDispatcher())
@@ -34,7 +34,7 @@ class AniLightRetryTest {
         light.lookupError = AniLightChallenge()
         openMadoka()
         val results = state.results
-        assertEquals(2, results.items.size)
+        assertEquals(3, results.items.size)
         assertEquals(ANILIGHT_HOME, state.verificationPage)
         assertEquals(1, light.lookups)
         assertEquals(0, light.lists)

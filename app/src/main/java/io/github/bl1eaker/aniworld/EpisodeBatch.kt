@@ -8,13 +8,18 @@ data class EpisodeBatch(
     val episodes: List<AnimeEpisode>,
     val language: EpisodeLanguage,
     val source: CatalogueSource = CatalogueSource.ANIWORLD,
+    val subtitleMode: SubtitleMode? = null,
+    val subtitleBackground: SubtitleBackground = SubtitleBackground.BLACK,
 ) {
     internal fun newEntries(existing: List<DownloadEntry>): List<DownloadEntry> {
         require(episodes.isNotEmpty())
         require(language in source.languages)
+        val mode = if (source == CatalogueSource.MIRURO) subtitleMode ?: SubtitleMode.EMBED else null
+        val output = mode?.outputKey(subtitleBackground)
         val skipPhases = setOf(DownloadPhase.QUEUED, DownloadPhase.RUNNING, DownloadPhase.PAUSED, DownloadPhase.COMPLETED)
         val seen = existing.asSequence()
             .filter { it.languageId == language.siteId && it.phase in skipPhases }
+            .filter { it.subtitleMode?.outputKey(it.subtitleBackground) == output }
             .mapNotNull { it.episodeUrl?.trimEnd('/') }
             .toMutableSet()
 
@@ -29,6 +34,12 @@ data class EpisodeBatch(
                     address = input.url.toASCIIString().trimEnd('/')
                     fileName = input.episodeFileName(seriesTitle)
                     folder = input.episodeFolder(seriesTitle)
+                }
+                CatalogueSource.MIRURO -> {
+                    val input = MiruroEpisode.parse(episode.url)
+                    address = input.address
+                    fileName = input.fileName(seriesTitle)
+                    folder = input.folder(seriesTitle)
                 }
                 CatalogueSource.ANILIGHT -> {
                     val input = AniLightEpisode.parse(episode.url)
@@ -46,6 +57,8 @@ data class EpisodeBatch(
                 message = "Queued",
                 episodeUrl = address,
                 languageId = language.siteId,
+                subtitleMode = mode,
+                subtitleBackground = if (mode == null) SubtitleBackground.BLACK else subtitleBackground,
                 fileName = fileName,
                 folder = folder,
             )

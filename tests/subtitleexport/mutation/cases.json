@@ -1,0 +1,14 @@
+{
+  "source": "SubtitleTimeline.kt",
+  "mutations": [
+    {"name":"lose the legacy black background","find":"?: BLACK","replace":"?: TRANSPARENT","test":"missingAndUnknownBackgroundsPreserveBlackBurns"},
+    {"name":"reuse black output for transparent burns","find":"background == SubtitleBackground.TRANSPARENT","replace":"false","test":"retryNeverPublishesACompletedBurnFromTheOtherBackground"},
+    {"name":"treat embedded backgrounds as different files","find":"this == BURN_IN && ","replace":"","test":"embeddedDownloadsIgnoreBackgroundWhenMatching"},
+    {"name":"make captions permanent by default","find":"?: EMBED","replace":"?: BURN_IN","test":"missingAndUnknownSettingsDefaultToEmbed"},
+    {"name":"linger in a gap","find":"ms < cue.endMs","replace":"ms <= cue.endMs","test":"gapsAndEndsAreEmptyEvenAfterSeeking"},
+    {"name":"drop overlap","find":"active.keys.joinToString","replace":"active.keys.take(1).joinToString","test":"overlapsPreserveBothLinesWithoutRepeatingStylingLayers"},
+    {"name":"forget hours","find":"* 3600","replace":"* 60","test":"srtHoursAndMilliseconds"},
+    {"name":"accept oversize text","find":"raw.length > MAX_CAPTION_BYTES || ","replace":"","test":"rejectsBadAndOversizeTracks"},
+    {"name":"allow cues starting after the video","find":"last.startMs >= durationMs","replace":"last.startMs > durationMs","test":"timeOutsideVideoIsRejectedAndFinalCueCanBeClipped"}
+  ]
+}

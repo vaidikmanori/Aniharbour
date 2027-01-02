@@ -1,0 +1,10 @@
+{
+  "source": "MiruroRepository.kt",
+  "mutations": [
+    {"name":"allow signs-only captions","find":"it.groupValues[1].contains(\"sign\", true) || ","replace":"","test":"acceptsOnlySeparateEnglishDialogue"},
+    {"name":"allow insecure media addresses","find":"uri.scheme != \"https\" || ","replace":"","test":"rejectsUnverifiedHostsCredentialsAndHeaders"},
+    {"name":"ignore provider referrer","find":"!provider.contains","replace":"false && !provider.contains","test":"rejectsUnverifiedHostsCredentialsAndHeaders"},
+    {"name":"allow a different episode","find":"!= item.number","replace":"== null","test":"rejectsUnexpectedEpisodeBeforeContactingProviders"},
+    {"name":"allow invalid playlists","find":"playlist.startsWith(\"#EXTM3U\") &&","replace":"playlist.startsWith(\"#EXTM3U\") ||","test":"noOutputForMissingCaptionsOrUnplayablePlaylist"}
+  ]
+}

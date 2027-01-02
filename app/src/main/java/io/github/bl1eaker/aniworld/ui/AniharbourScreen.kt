@@ -60,7 +60,7 @@ internal fun AniharbourScreen(
     start: (EpisodeChoice, String, String) -> Boolean,
     cancel: (String) -> Unit,
     pause: (String) -> Unit,
-    retry: (String, String?) -> Boolean,
+    retry: (String, String?, SubtitleMode?) -> Boolean,
     removeStopped: (Set<String>) -> Unit,
     open: (Uri) -> Unit,
     share: (Uri) -> Unit,
@@ -71,6 +71,8 @@ internal fun AniharbourScreen(
     parallel: Boolean,
     setParallel: (Boolean) -> Unit,
     posterCache: PosterCache,
+    subtitleSettings: SubtitleSettings,
+    setSubtitleSettings: (SubtitleSettings) -> Unit,
     setUnifiedSearch: (Boolean) -> Unit,
 ) {
     val appName = stringResource(R.string.app_name)
@@ -134,13 +136,13 @@ internal fun AniharbourScreen(
                 contentAlignment = Alignment.TopCenter) {
                 destinationState.SaveableStateProvider(destination) {
                     when (destination) {
-                        SETTINGS -> SettingsScreen(parallel, setParallel, browse.unifiedSearch, setUnifiedSearch, posterCache)
+                        SETTINGS -> SettingsScreen(parallel, setParallel, browse.unifiedSearch, setUnifiedSearch, posterCache, subtitleSettings, setSubtitleSettings)
                         DOWNLOADER -> DownloaderScreen(
                             lookup, browse, downloads, edit, find, select,
                             editQuery, search, switchSource, openTitle, openSeason,
                             openAniLight, retryAniLight, backToResults,
                             chooseEpisode, changeEpisode, checkEpisodes, startBatch, start, cancel, pause, retry,
-                            removeStopped, parallel, ::openSettings,
+                            removeStopped, parallel, ::openSettings, subtitleSettings,
                         )
                         LIBRARY -> CompletedLibrary(
                             downloads.filter { it.phase == DownloadPhase.COMPLETED },

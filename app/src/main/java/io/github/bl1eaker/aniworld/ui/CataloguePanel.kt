@@ -1,5 +1,7 @@
 package io.github.bl1eaker.aniworld.ui
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
@@ -182,12 +184,17 @@ private fun SourceBadge(source: CatalogueSource) {
 
 @Composable
 internal fun SourcePicker(selected: CatalogueSource, switchSource: (CatalogueSource) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).selectableGroup(),
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         CatalogueSource.entries.forEach { source ->
             FilterChip(selected = source == selected, onClick = { switchSource(source) },
                 label = { Text(source.label) })
         }
+    }
+    if (selected == CatalogueSource.MIRURO) {
+        Text("Experimental · English subtitles are checked when each download starts.",
+            Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (selected == CatalogueSource.ANILIGHT) {
         Text("Experimental · Search uses AniList. Open a release to check availability on AniLight.",
@@ -221,10 +228,10 @@ private fun SearchPanel(browse: BrowseState, editQuery: (String) -> Unit, search
                 },
             )
             Button(onClick = submit, enabled = enabled, modifier = actionSize, shape = panelShape) {
-                Text(if (browse.unifiedSearch) "Search AniWorld and AniLight" else "Search titles")
+                Text(if (browse.unifiedSearch) "Search all sources" else "Search titles")
             }
             if (browse.unifiedSearch) {
-                Text("AniLight (experimental) uses AniList for search. Open an AniLight result to check availability.",
+                Text("AniLight and Miruro are experimental. Availability varies by episode.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

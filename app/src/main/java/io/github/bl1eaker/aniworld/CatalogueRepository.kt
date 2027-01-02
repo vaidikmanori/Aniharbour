@@ -19,11 +19,13 @@ data class AnimeDetail(val title: AnimeTitle, val seasons: List<AnimeSeason>)
 
 enum class CatalogueSource(val label: String) {
     ANIWORLD("AniWorld"),
-    ANILIGHT("AniLight");
+    ANILIGHT("AniLight"),
+    MIRURO("Miruro");
 
     val languages: List<EpisodeLanguage>
         get() = when (this) {
             ANIWORLD -> EpisodeLanguage.entries
+            MIRURO -> listOf(EpisodeLanguage.ENGLISH_SUB)
             ANILIGHT -> listOf(EpisodeLanguage.ENGLISH_SUB, EpisodeLanguage.ENGLISH_DUB)
         }
 }

@@ -1,6 +1,6 @@
 # Aniharbour
 
-Aniharbour is an anime downloader for **Android 10 and later**. Browse **AniWorld** or try **AniLight** (experimental), queue a season, and save episodes as MP4s for offline viewing. Everything runs on your phone without a separate server, companion app, or API key.
+Aniharbour is an anime downloader for **Android 10 and later**. Browse **AniWorld** or try **AniLight** and **Miruro** (experimental), queue a season, and save episodes as MP4s for offline viewing. Everything runs on your phone without a separate server, companion app, or API key.
 
 I just wanted an Android app that could download videos from AniWorld. It spiraled from there.
 
@@ -10,12 +10,13 @@ I just wanted an Android app that could download videos from AniWorld. It spiral
 
 ## Sources
 
-Open **Downloader → Browse** to search AniWorld by default. Tap **AniLight** to switch sources, or turn on [Unified search](#unified-search) to see both in one list.
+Open **Downloader → Browse** to search AniWorld by default. Tap **AniLight** or **Miruro** to switch sources, or turn on [Unified search](#unified-search) to see all three in one list.
 
 | Source | How to use it | Available versions |
 | --- | --- | --- |
 | **AniWorld** | Search by title in **Browse** or paste an episode or movie URL in **Link**. | German and English subtitles or dubs, depending on what VOE offers for the episode. |
-| **AniLight** (experimental) | Search AniList in **Browse** and open a release to check availability on AniLight. | English Sub or English Dub. The app cannot merge separate subtitle files. |
+| **AniLight** (experimental) | Search AniList in **Browse** and open a release to check availability on AniLight. | English Sub or English Dub. AniLight releases with separate text tracks are filtered out. |
+| **Miruro** (experimental) | Search in **Browse** and open a release. | English Sub when a matching video and separate English dialogue track are available. |
 | **Direct MP4** | Paste an HTTPS URL whose path ends in `.mp4` in **Link**. | The file as provided. |
 
 AniLight's live download and playback flow still needs verification. An AniList search result alone doesn't guarantee that a video is available.
@@ -34,9 +35,9 @@ Posters load as you scroll in both separate and unified search. If a poster is m
 
 ### Unified search
 
-Turn on **Settings → Browse → Unified search**. Aniharbour remembers this setting after you close the app. In **Downloader → Browse**, enter a title once and tap **Search AniWorld and AniLight**.
+Turn on **Settings → Browse → Unified search**. Aniharbour remembers this setting after you close the app. In **Downloader → Browse**, enter a title once and tap **Search all sources**.
 
-Results appear as each source responds. If both list the same title, look for the source badge and tap the row you want. For example, the AniWorld result for *Bakuman* opens a season picker, while the AniLight result opens the episodes for that release. If one source fails, you can still open results from the other.
+Results appear as each source responds. If several list the same title, look for the source badge and tap the row you want. For example, the AniWorld result for *Bakuman* opens a season picker, while the AniLight result opens the episodes for that release. If one source fails, you can still open results from the others.
 
 <details>
   <summary>See both Bakuman results on Android 16</summary>
@@ -56,6 +57,16 @@ Turn off **Unified search** to bring back the source buttons. Switching sources 
 
 Already have a link? Open **Downloader → Link**, paste it, and tap **Find video**. Choose a language if prompted, then tap **Queue download**. AniWorld links work with or without `/stream/`.
 
+### English subtitles on Miruro
+
+Open **Settings → Downloads → English subtitles** to choose your default. You can override it when queueing one episode or a batch. Each download saves one offline MP4.
+
+- **Embed subtitles** is the default. It preserves the original video quality. Choose English in your player’s subtitle menu to show the text.
+- **Burn in subtitles** makes the text permanent. It works even if your player ignores text tracks. Re-encoding takes longer, uses more battery and can reduce quality.
+- When you select **Burn in subtitles**, choose a **Subtitle background**. **Black** keeps the existing dark box behind each line. **Transparent** uses white letters with a thin black outline and leaves the picture visible between them. You can change this for a single episode or batch. Queued and saved videos keep their original look.
+
+Availability is checked when the episode starts. If no matching English track is available, the job stops. If processing is interrupted, Retry can reuse the downloaded video and captions. Local encoding starts again from the first frame. See [how subtitle export works](docs/subtitle-burn-in.md).
+
 ### Managing the queue
 
 - **Parallel downloads** in Settings lets two videos download at once. The default is one. Turning the setting off lets both active downloads finish.
@@ -63,7 +74,7 @@ Already have a link? Open **Downloader → Link**, paste it, and tap **Find vide
 - **Retry** attempts to reuse partial downloads after failure or interruption. For a direct MP4, paste the same link again when prompted after a restart or link expiry. Aniharbour keeps the link in memory only.
 - **Cancel** discards partial data. Retrying a cancelled download starts from zero. Removing stopped entries also discards their partial data.
 - In **Queue → Stopped**, **Remove** clears one entry immediately. **Clear stopped** asks for confirmation and removes only entries that were listed when the dialog opened and are still stopped. Saved videos stay in Library.
-- **Batch downloads** start in catalogue order and skip matching episodes already queued, running, paused, or saved in the same language. To save a second copy, tap the episode title with no boxes checked.
+- **Batch downloads** start in catalogue order and skip matching episodes already queued, running, paused, or saved in the same language, subtitle mode and, for burned-in captions, background. To save a second copy, tap the episode title with no boxes checked.
 
 MP4 resume needs a server that supports byte ranges and provides a matching strong ETag, which identifies the file version. Otherwise the transfer restarts.
 
@@ -80,6 +91,7 @@ Aniharbour saves MP4s in `Movies/AniWorld/` in shared storage. In **Library**, y
 | AniWorld episode | `Bakuman/Staffel 01/Bakuman-S01E05.mp4` |
 | AniWorld movie | `Sample/Filme/Sample-Movie01.mp4` |
 | AniLight episode | `Sample/AniLight/Sample-E05.mp4` |
+| Miruro episode | `Sample/Miruro/Sample-E05.mp4` |
 | Direct MP4 | `Other/Aniharbour-<id>.mp4` |
 
 After reinstalling, tap **Library → Find existing videos** and select `Movies/AniWorld` in Android's folder picker. Use **Refresh folder** to rescan. Recovered files lack the original episode and language information, so a batch may download them again.

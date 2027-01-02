@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -56,10 +57,11 @@ internal fun DownloaderScreen(
     start: (EpisodeChoice, String, String) -> Boolean,
     cancel: (String) -> Unit,
     pause: (String) -> Unit,
-    retry: (String, String?) -> Boolean,
+    retry: (String, String?, SubtitleMode?) -> Boolean,
     removeStopped: (Set<String>) -> Unit,
     parallel: Boolean,
     openSettings: () -> Unit,
+    subtitleSettings: SubtitleSettings,
 ) {
     var tab by rememberSaveable { mutableStateOf(DownloadTab.Browse) }
     val focus = LocalFocusManager.current
@@ -116,14 +118,19 @@ internal fun DownloaderScreen(
                             TextButton(onClick = { checkEpisodes(emptySet()) }) { Text("Clear") }
                             Button(onClick = { confirmingBatch = true },
                                 modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = panelShape) {
-                                Text("Choose language · ${checked.size} selected")
+                                val action = if (browse.source == CatalogueSource.MIRURO) "Choose subtitles" else "Choose language"
+                                Text("$action · ${checked.size} selected")
                             }
                         }
                     }
                     if (confirmingBatch) {
-                        BatchDialog(browse, dismiss = { confirmingBatch = false }) { language ->
+                        BatchDialog(browse, subtitleSettings, dismiss = { confirmingBatch = false }) { language, settings ->
                             confirmingBatch = false
-                            if (startBatch(browse.batch(language))) {
+                            val batch = browse.batch(language)
+                            val selection = if (settings == null) batch else batch.copy(
+                                subtitleMode = settings.mode, subtitleBackground = settings.background,
+                            )
+                            if (startBatch(selection)) {
                                 checkEpisodes(emptySet())
                                 showQueue()
                             }
@@ -131,6 +138,7 @@ internal fun DownloaderScreen(
                     }
                 }
                 if (single != null) {
+                    var settings by rememberSaveable(single.url) { mutableStateOf(subtitleSettings) }
                     AlertDialog(
                         onDismissRequest = changeEpisode,
                         title = { Text(single.label, maxLines = 2) },
@@ -138,11 +146,16 @@ internal fun DownloaderScreen(
                             Column(Modifier.verticalScroll(rememberScrollState())) {
                                 if (lookup.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                                 if (lookup.message.isNotEmpty()) Text(lookup.message)
-                                if (lookup.choices.isNotEmpty()) LanguagePicker(lookup, select, browse.source)
+                                if (browse.source == CatalogueSource.MIRURO) SubtitleOptions(settings) { settings = it }
+                                else if (lookup.choices.isNotEmpty()) LanguagePicker(lookup, select, browse.source)
                             }
                         },
                         confirmButton = {
-                            val choice = lookup.selectedChoice
+                            val choice = lookup.selectedChoice?.let {
+                                if (browse.source == CatalogueSource.MIRURO) {
+                                    it.copy(subtitleMode = settings.mode, subtitleBackground = settings.background)
+                                } else it
+                            }
                             if (!lookup.busy && lookup.choices.isEmpty()) {
                                 TextButton(onClick = { chooseEpisode(single) }) { Text("Try again") }
                             } else {
@@ -194,7 +207,7 @@ private fun QueuePanel(
     openSettings: () -> Unit,
     cancel: (String) -> Unit,
     pause: (String) -> Unit,
-    retry: (String, String?) -> Boolean,
+    retry: (String, String?, SubtitleMode?) -> Boolean,
     removeStopped: (Set<String>) -> Unit,
     browse: () -> Unit,
 ) {
@@ -258,26 +271,30 @@ private fun QueuePanel(
 }
 
 @Composable
-private fun BatchDialog(browse: BrowseState, dismiss: () -> Unit, queue: (EpisodeLanguage) -> Unit) {
+private fun BatchDialog(browse: BrowseState, defaults: SubtitleSettings, dismiss: () -> Unit,
+                        queue: (EpisodeLanguage, SubtitleSettings?) -> Unit) {
     val source = browse.source
     val count = browse.checkedUrls.size
-    var selected by rememberSaveable { mutableStateOf<EpisodeLanguage?>(null) }
+    val miruro = source == CatalogueSource.MIRURO
+    var settings by rememberSaveable { mutableStateOf(defaults) }
+    var selected by rememberSaveable { mutableStateOf(if (miruro) EpisodeLanguage.ENGLISH_SUB else null) }
     AlertDialog(
         onDismissRequest = dismiss,
-        title = { Text("${source.label} · Download language") },
+        title = { Text(if (miruro) "Miruro · $count selected" else "${source.label} · Download language") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Each video starts with a language check. If the language is missing, " +
                     "the queue moves on. Matching queued or saved videos are skipped.")
-                browse.batchLanguages().forEach { language ->
+                if (miruro) SubtitleOptions(settings) { settings = it }
+                else browse.batchLanguages().forEach { language ->
                     LanguageOption(language, selected == language, enabled = true) { selected = language }
                 }
                 if (browse.batchLanguages().isEmpty()) Text("No English versions for these episodes.")
             }
         },
         confirmButton = {
-            Button(enabled = selected != null, onClick = { selected?.let(queue) }) {
+            Button(enabled = selected != null, onClick = { selected?.let { queue(it, settings.takeIf { miruro }) } }) {
                 Text(if (count == 1) "Queue 1 video" else "Queue $count videos")
             }
         },
@@ -382,7 +399,7 @@ private fun QueueCard(
     entry: DownloadEntry,
     cancel: (String) -> Unit,
     pause: (String) -> Unit,
-    retry: (String, String?) -> Boolean,
+    retry: (String, String?, SubtitleMode?) -> Boolean,
     removeStopped: (Set<String>) -> Unit,
 ) {
     val running = entry.phase == DownloadPhase.RUNNING
@@ -406,7 +423,7 @@ private fun QueueCard(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    if (retry(entry.id, link)) prompt = false else invalid = true
+                    if (retry(entry.id, link, null)) prompt = false else invalid = true
                 }) { Text(action) }
             },
             dismissButton = { TextButton(onClick = { prompt = false }) { Text("Back") } },
@@ -418,11 +435,18 @@ private fun QueueCard(
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(if (entry.isAniLight) "AniLight · ${entry.label}" else entry.label,
+                    Text(entry.displayLabel,
                         style = MaterialTheme.typography.titleSmall)
                     Text(entry.message, style = MaterialTheme.typography.bodyMedium,
                         color = if (entry.phase == DownloadPhase.FAILED) colors.error else colors.onSurfaceVariant,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                }
+            }
+            if (entry.isMiruro && entry.phase == DownloadPhase.FAILED) {
+                val other = if (entry.subtitleMode == SubtitleMode.EMBED) SubtitleMode.BURN_IN else SubtitleMode.EMBED
+                TextButton(onClick = { retry(entry.id, null, other) }) {
+                    Text(if (other == SubtitleMode.EMBED) "Retry and embed subtitles"
+                        else "Retry and burn in subtitles (${entry.subtitleBackground.label.lowercase()} background)")
                 }
             }
             Row(Modifier.align(Alignment.End)) {
@@ -436,7 +460,7 @@ private fun QueueCard(
                 }
                 if (entry.canRestart) {
                     TextButton(onClick = {
-                        if (!retry(entry.id, null) && entry.kind == DownloadKind.DIRECT) prompt = true
+                        if (!retry(entry.id, null, null) && entry.kind == DownloadKind.DIRECT) prompt = true
                     }) { Text(action) }
                 }
             }
@@ -445,6 +469,56 @@ private fun QueueCard(
                 if (progress == null) LinearProgressIndicator(Modifier.fillMaxWidth())
                 else LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth())
             }
+        }
+    }
+}
+
+@Composable
+internal fun SubtitleOptions(selected: SubtitleSettings, select: (SubtitleSettings) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("English subtitles", style = MaterialTheme.typography.titleMedium)
+        Text("For Miruro episodes with separate captions. Saves one MP4.", style = MaterialTheme.typography.bodySmall)
+        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SubtitleMode.entries.forEach { mode ->
+                val active = mode == selected.mode
+                Surface(selected = active, onClick = { select(selected.copy(mode = mode)) },
+                    shape = panelShape, modifier = Modifier.fillMaxWidth().semantics { role = Role.RadioButton },
+                    color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(mode.label, style = MaterialTheme.typography.titleSmall)
+                            Text(if (mode == SubtitleMode.EMBED) "Switch on or off in compatible players. Original video quality."
+                                else "Always visible. Re-encoding takes longer and uses more battery.",
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                        RadioButton(selected = active, onClick = null)
+                    }
+                }
+            }
+        }
+        if (selected.mode == SubtitleMode.BURN_IN) {
+            Text("Subtitle background", style = MaterialTheme.typography.titleSmall)
+            Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                SubtitleBackground.entries.forEach { background ->
+                    val active = background == selected.background
+                    Row(
+                        Modifier.heightIn(min = 48.dp).selectable(
+                            selected = active, role = Role.RadioButton,
+                            onClick = { select(selected.copy(background = background)) },
+                        ),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        RadioButton(selected = active, onClick = null)
+                        Text(background.label, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+            Text(
+                if (selected.background == SubtitleBackground.BLACK) "A dark box appears behind each line."
+                else "A thin black outline keeps white text readable on bright scenes.",
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
     }
 }

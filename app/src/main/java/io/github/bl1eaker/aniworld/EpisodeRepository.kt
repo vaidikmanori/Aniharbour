@@ -26,6 +26,8 @@ data class EpisodeChoice(
     val provider: String,
     val language: EpisodeLanguage? = null,
     val seriesTitle: String? = null,
+    val subtitleMode: SubtitleMode? = null,
+    val subtitleBackground: SubtitleBackground = SubtitleBackground.BLACK,
 )
 data class ResolvedVideo(val url: String, val referer: String = "") {
     val origin: String get() = referer.trimEnd('/')

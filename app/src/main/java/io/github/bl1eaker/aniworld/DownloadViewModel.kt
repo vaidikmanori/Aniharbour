@@ -55,10 +55,12 @@ class DownloadViewModel(
     unifiedSearch: Boolean = false,
     private val aniWorld: AnimeCatalogue = CatalogueRepository(),
     private val aniLight: AnimeCatalogue = AniLightRepository(),
+    private val miruro: AnimeCatalogue = MiruroRepository(),
 ) : ViewModel() {
     private fun catalogue(source: CatalogueSource): AnimeCatalogue = when (source) {
         CatalogueSource.ANIWORLD -> aniWorld
         CatalogueSource.ANILIGHT -> aniLight
+        CatalogueSource.MIRURO -> miruro
     }
     private var searchJob: Job? = null
     private var browseJob: Job? = null
@@ -173,12 +175,13 @@ class DownloadViewModel(
         val state = mutableBrowse.value
         if (episode !in state.episodes) return
         mutableBrowse.value = state.copy(selectedEpisode = episode, checkedUrls = emptySet())
-        if (state.source == CatalogueSource.ANILIGHT) {
+        if (state.source != CatalogueSource.ANIWORLD) {
             lookupJob?.cancel()
             val choices = state.source.languages.filter { episode.languages?.contains(it) != false }
                 .map { EpisodeChoice(it.label, episode.url, state.source.label, it, state.title?.name) }
             mutableState.value = LookupState(episode.url, choices = choices,
-                message = if (choices.isEmpty()) "No English versions on AniLight." else "")
+                selectedChoice = choices.singleOrNull()?.takeIf { state.source == CatalogueSource.MIRURO },
+                message = if (choices.isEmpty()) "No English versions on ${state.source.label}." else "")
         } else loadUrl(episode.url, state.title?.name)
     }
 

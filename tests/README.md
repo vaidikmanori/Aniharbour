@@ -1,10 +1,10 @@
 # Aniharbour feature tests
 
-Gradle discovers feature suites here alongside the existing [app tests](../app/src/test/). Queue cleanup, resume and AniLight verification use the [mutation runner](mutate.py).
+Gradle discovers feature suites here alongside the existing [app tests](../app/src/test/). Queue cleanup, resume, AniLight verification, Miruro and subtitle export use the [mutation runner](mutate.py).
 
 ## Running the checks
 
-Use the [project build setup](../README.md#build-from-source) with JDK 21. Run Gradle first so dependencies are cached. Leave `CHECK_ANILIGHT` unset for the offline suite.
+Use the [project build setup](../README.md#build-from-source) with JDK 21. Run Gradle first so dependencies are cached. Leave `CHECK_ANILIGHT`, `CHECK_MIRURO` and `SUBTITLE_FIXTURE` unset for the offline suite.
 
 ```sh
 ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
@@ -12,9 +12,101 @@ Use the [project build setup](../README.md#build-from-source) with JDK 21. Run G
 python3 tests/mutate.py resume
 python3 tests/mutate.py queuecleanup
 python3 tests/mutate.py anilightverification
+python3 tests/mutate.py miruro
+python3 tests/mutate.py subtitleexport
 ```
 
 The runner tests a temporary project offline, first unchanged and then with one deliberate defect at a time. **KILLED** means the named test caught the defect with an assertion. **MISSED** means it did not. A stale rule, failed build, skipped feature test or unexpected exception fails the run. The score covers only the defects listed in the feature's mutation file.
+
+## Miruro
+
+The [unit tests](miruro/unit/MiruroPairTest.kt) cover release validation, declared referrers, HTTPS hosts, subtitle arrays and isolation between providers and audio versions. The [regression tests](miruro/regression/MiruroExportTest.kt) run search, episode enumeration, batch creation and resolution with local pages. The [mutation cases](miruro/mutation/cases.json) check five ways of accepting an unsafe or mismatched pair.
+
+The opt-in [live check](../app/src/test/java/io/github/bl1eaker/aniworld/MiruroLiveTest.kt) searches for *Bakuman* and *Madoka*, selects the original TV release, checks the episode count and resolves episode 1 using the production resolver. Gradle uses cached dependencies. The resolver contacts live services and needs internet access. It checks bounded responses, skips redirects and never fetches video segments. Keep signed addresses, response bodies and subtitle text out of diagnostics.
+
+```sh
+CHECK_MIRURO=1 ./gradlew --offline :app:testDebugUnitTest --tests '*MiruroLiveTest' --rerun --quiet
+```
+
+Both live cases passed on 2 January 2027. The working providers required their declared referrers. An earlier provider returned HTTP 403. Check for host and markup changes if resolution stops working. These checks establish playlist and timed text availability for the two samples. They cannot verify dialogue coverage, actual episode playback or synchronization.
+
+## English subtitle export
+
+| Suite | Coverage |
+| --- | --- |
+| [Unit](subtitleexport/unit/SubtitleTimelineTest.kt) | Exclusive end times, overlaps, repeated layers, gaps, seeking, Unicode, SRT, WebVTT, malformed input, default mode and legacy background settings |
+| [MP4 regression](subtitleexport/regression/LocalMp4Test.kt) | Preserved media offsets, track IDs, sample timing, unsupported containers and truncated input |
+| [Queue regression](subtitleexport/regression/SubtitleQueueTest.kt) | Per-job selection, legacy sources, duplicate checks, mode and background-specific ready files and interrupted inputs |
+| [Mutations](subtitleexport/mutation/cases.json) | Nine defects covering defaults, time conversion, gaps, overlap, size limits, duration checks and background matching |
+
+For a repeatable [MP4 writer check](../app/src/test/java/io/github/bl1eaker/aniworld/SubtitleFixtureTest.kt), use a new temporary directory. The fixture contains silent AAC and a solid background. The test refuses to overwrite an existing output.
+
+```sh
+fixture=$(mktemp -d)
+ffmpeg -v error -f lavfi -i color=c=0x19354d:s=640x360:r=24:d=12 -f lavfi -i anullsrc=r=48000:cl=stereo -t 12 -c:v libx264 -g 48 -pix_fmt yuv420p -c:a aac "$fixture/input.mp4"
+cat > "$fixture/captions.vtt" <<'VTT'
+WEBVTT
+
+00:00:01.000 --> 00:00:04.000
+First &amp; second
+
+00:00:03.000 --> 00:00:05.000
+A second line
+
+00:00:06.500 --> 00:00:09.500
+End of the test.
+VTT
+SUBTITLE_FIXTURE="$fixture" ./gradlew --offline :app:testDebugUnitTest --tests '*SubtitleFixtureTest' --rerun --quiet
+ffprobe -v error -show_entries stream=codec_name,duration:stream_tags=language -of compact "$fixture/embedded.mp4"
+ffmpeg -v error -i "$fixture/embedded.mp4" -map 0:s -f srt -
+for file in "$fixture/input.mp4" "$fixture/embedded.mp4"
+do
+  ffmpeg -v error -i "$file" -map 0:v -map 0:a -c copy -f streamhash -
+done
+```
+
+Expect `mov_text` in English (`eng`), four visible intervals and matching audio and video hashes. Disable subtitle file auto-discovery or copy just the MP4 elsewhere.
+
+### Device checks
+
+1. Choose **Settings → Downloads → English subtitles → Burn in subtitles**. Restart the app. Open a Miruro episode, override it with **Embed subtitles** and queue it. Select two episodes and check that the batch still defaults to Burn in. A matching saved mode is skipped. Verify AniWorld and AniLight keep their language choices.
+2. For controlled timing checks use the generated video and captions above with a local HTTPS test source in an isolated debug copy. Generate HLS with `ffmpeg -v error -i input.mp4 -c copy -hls_time 2 -hls_list_size 0 test.m3u8`. Use only test trust settings in that copy. Keep private keys, test endpoints and debug trust overrides out of the application.
+3. Check the saved MP4s with the player disconnected. At 0.5, 6 and 11 seconds expect no caption. At 1.5 seconds expect the first line, at 3.5 both lines, at 4.5 the second line and at 8 the last line. Toggle the embedded track. For Burn in, disable all player subtitles and inspect the frames. Check that audio is present in both.
+4. Force-stop while burning, disconnect the source, reopen **Downloader → Queue** and tap **Retry**. Expect one saved video and no new source request. Check that Pause also keeps inputs and that Cancel discards them. Test unavailable captions, inadequate space, a failed encode and switching mode explicitly on Retry. Never accept a silent fallback.
+5. Compare a complete authorized release against the same episode in an offline player on a physical phone. Check late seeks, audio sync and battery use.
+
+**2 January 2027.** On a disposable Android 16 emulator, both modes produced a single MP4 per job from retained test inputs and from a six-segment synthetic HLS stream in a separate test build. The original local MP4 and embedded output had identical compressed audio and video hashes. The HLS embed had identical decoded frames. Extracted burn-in frames matched the cue and gap checks. Headless mpv and VLC selected, disabled and re-enabled the English track and sought within the file. Force-stop during burn-in followed by Retry with the fixture server disconnected produced one completed entry. The Settings choice survived a relaunch. With parallel downloads enabled, a single Embed override and a two-episode Burn in batch produced three distinct MP4s. The final APK was also tested against an all-white video to check the dark backing behind each line. Physical phone performance, storage exhaustion and full live playback remain unverified.
+
+### Burn-in background checks
+
+1. Choose **Settings → Downloads → English subtitles → Burn in subtitles**. Select **Transparent** and reopen the app. Check that the choice survived. Switch to Embed and check that the background picker disappears.
+2. Using the generated HLS fixture, queue one episode with **Black** as an override. Then queue a batch with **Transparent**. Expect both copies of that episode. Repeating the same batch should skip existing copies. Embedded output should always ignore the background.
+3. Use an all-white version of the generated video (replace `color=c=0x19354d` with `color=c=white`). Inspect the frames at 1.5 and 3.5 seconds in each saved MP4. Black should show a dark rectangle behind each line. Transparent should show a thin dark outline around the letters, leaving the video visible between words. Both should clear at 6 seconds.
+4. Resume a previous-version paused burn without a `subtitleBackground` value alongside a paused Transparent burn. Check that the older job retains its black box even when the current default is Transparent. Retry should use the same source video and only reuse an output matching that job’s style.
+
+**Background verification on 2 January 2027.** The debug APK on an Android 16 emulator preserved a paused legacy Black job and an explicit Transparent job after restart. Both produced 12-second MP4s with audio. Frame checks on white video verified the box, the outlined letters, overlaps and gaps. The picker disappeared when Embed was selected. A separate local HLS build retained the Transparent preference across launch, applied a Black override to one episode and burned in both episodes of the subsequent batch with Transparent. Frame checks confirmed the selected styles on dark video.
+
+Using a fresh fixture directory with the generated white video, these commands produced 129 passing tests, three skipped live provider tests, a debug APK, zero lint errors, ten version warnings and 9/9 detected subtitle mutations.
+
+```sh
+SUBTITLE_FIXTURE="$fixture" ./gradlew --offline :app:testDebugUnitTest --rerun :app:lintDebug :app:assembleDebug --quiet
+python3 tests/mutate.py subtitleexport
+```
+
+### Initial export verification on 2 January 2027
+
+The combined run used a fresh directory with the generated video and WebVTT above. The last fixture used a white background to test caption contrast. The opt-in AniLight live check was left off. Gradle reported 127 passed, one skipped and zero failed. The debug APK built successfully. Lint reported zero errors and ten version warnings.
+
+```sh
+CHECK_MIRURO=1 SUBTITLE_FIXTURE="$fixture" ./gradlew --offline :app:testDebugUnitTest --rerun :app:lintDebug :app:assembleDebug --quiet
+python3 tests/mutate.py subtitleexport
+python3 tests/mutate.py miruro
+python3 tests/mutate.py resume
+python3 tests/mutate.py queuecleanup
+python3 tests/mutate.py anilightverification
+```
+
+The five suites detected all 33 listed defects. Subtitle export caught 6, Miruro 5, resume 8, queue cleanup 7 and AniLight verification 7.
 
 ## Resume
 
