@@ -2,11 +2,11 @@
 
 27 December 2026 · Android 16 (API 36) · debug 0.1.0 (code 1) · branch `main` · base commit `500a058`
 
-## Current state
+## Outcome
 
 **The posters render. The failure occurred later, when switching sources after returning from Settings.** Android recorded a Compose state restoration crash in `DownloaderScreen.kt:66`. The revised debug build passed the original source-switch sequence and the offline cache check on the disposable emulator. See [verification results](#verification-results) below.
 
-Changes are uncommitted. Keep the new Kotlin files and test file when resuming. The app ID, signing setup, public video folders and queue schema are unchanged. Testing used only the disposable emulator, never a phone.
+The poster changes landed in `85f86e8`. They preserved the app ID, signing setup, public video folders and queue schema. This record covers AniWorld and AniLight on a disposable emulator before Miruro was added.
 
 ## Goal and design
 

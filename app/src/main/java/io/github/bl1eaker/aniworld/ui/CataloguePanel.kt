@@ -1,7 +1,5 @@
 package io.github.bl1eaker.aniworld.ui
 
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
@@ -56,7 +54,7 @@ internal fun LazyListScope.catalogue(
         item {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(browse.title.name, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
-                if (browse.unifiedSearch) SourceBadge(browse.source)
+                SourceBadge(browse.source)
             }
         }
         if (browse.verificationPage != null) {
@@ -84,13 +82,13 @@ internal fun LazyListScope.catalogue(
                 Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Poster(result.title)
                     Spacer(Modifier.width(12.dp))
-                    val stackBadge = browse.unifiedSearch &&
+                    val stackBadge = browse.sourceFilter == null &&
                         (LocalConfiguration.current.screenWidthDp < 360 || LocalDensity.current.fontScale > 1.2f)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(result.title.name, style = MaterialTheme.typography.titleMedium)
                         if (stackBadge) SourceBadge(result.source)
                     }
-                    if (browse.unifiedSearch && !stackBadge) {
+                    if (browse.sourceFilter == null && !stackBadge) {
                         Spacer(Modifier.width(12.dp))
                         SourceBadge(result.source)
                         Spacer(Modifier.width(4.dp))
@@ -182,10 +180,12 @@ private fun SourceBadge(source: CatalogueSource) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun SourcePicker(selected: CatalogueSource, switchSource: (CatalogueSource) -> Unit) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).selectableGroup(),
+internal fun SourcePicker(selected: CatalogueSource?, switchSource: (CatalogueSource?) -> Unit) {
+    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(selected = selected == null, onClick = { switchSource(null) }, label = { Text("All") })
         CatalogueSource.entries.forEach { source ->
             FilterChip(selected = source == selected, onClick = { switchSource(source) },
                 label = { Text(source.label) })
@@ -228,9 +228,9 @@ private fun SearchPanel(browse: BrowseState, editQuery: (String) -> Unit, search
                 },
             )
             Button(onClick = submit, enabled = enabled, modifier = actionSize, shape = panelShape) {
-                Text(if (browse.unifiedSearch) "Search all sources" else "Search titles")
+                Text(browse.sourceFilter?.let { "Search ${it.label}" } ?: "Search all sources")
             }
-            if (browse.unifiedSearch) {
+            if (browse.sourceFilter == null) {
                 Text("AniLight and Miruro are experimental. Availability varies by episode.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

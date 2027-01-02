@@ -7,18 +7,34 @@ import kotlinx.coroutines.flow.flow
 
 data class CatalogueResult(val title: AnimeTitle, val source: CatalogueSource)
 
-data class SearchResults(
-    val items: List<CatalogueResult> = emptyList(),
-    val busy: Boolean = false,
-    val message: String = "",
-)
-
-private data class SourceResults(
+data class SourceResults(
     val source: CatalogueSource,
     val titles: List<AnimeTitle> = emptyList(),
     val error: String = "",
     val loading: Boolean = false,
 )
+
+/** Keep each response so narrowing a search also filters errors and loading indicators. */
+data class SearchResults(
+    val responses: List<SourceResults> = emptyList(),
+    val filter: CatalogueSource? = null,
+) {
+    private val visible = responses.filter { filter == null || it.source == filter }
+    val busy = visible.any { it.loading }
+    // Interleave by rank so a long catalogue never buries the other source's top matches.
+    val items = buildList {
+        repeat(visible.maxOfOrNull { it.titles.size } ?: 0) { index ->
+            for ((source, titles) in visible) {
+                titles.getOrNull(index)?.let { add(CatalogueResult(it, source)) }
+            }
+        }
+    }
+    private val errors = visible.filter { it.error.isNotEmpty() }.joinToString("\n") {
+        if (visible.size == 1) it.error else "${it.source.label} · ${it.error}"
+    }
+    val message = if (visible.isNotEmpty() && !busy && items.isEmpty() && errors.isEmpty())
+        "No titles found. Try another name." else errors
+}
 
 /** Each source can finish independently, including while a result is open. */
 internal fun searchCatalogues(
@@ -39,21 +55,5 @@ internal fun searchCatalogues(
             emit(response)
         }
     }
-    return combine(requests) { responses ->
-        val busy = responses.any { it.loading }
-        // Interleave by rank so a long catalogue never buries the other source's top matches.
-        val items = buildList {
-            repeat(responses.maxOf { it.titles.size }) { index ->
-                for ((source, titles) in responses) {
-                    titles.getOrNull(index)?.let { add(CatalogueResult(it, source)) }
-                }
-            }
-        }
-        val errors = responses.filter { it.error.isNotEmpty() }.joinToString("\n") {
-            if (sources.size == 1) it.error else "${it.source.label} · ${it.error}"
-        }
-        val message = if (!busy && items.isEmpty() && errors.isEmpty())
-            "No titles found. Try another name." else errors
-        SearchResults(items, busy, message)
-    }
+    return combine(requests) { SearchResults(it.toList()) }
 }

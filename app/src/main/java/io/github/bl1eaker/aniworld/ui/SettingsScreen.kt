@@ -22,8 +22,6 @@ import kotlinx.coroutines.launch
 internal fun SettingsScreen(
     parallel: Boolean,
     setParallel: (Boolean) -> Unit,
-    unifiedSearch: Boolean,
-    setUnifiedSearch: (Boolean) -> Unit,
     posterCache: PosterCache,
     subtitleSettings: SubtitleSettings,
     setSubtitleSettings: (SubtitleSettings) -> Unit,
@@ -32,12 +30,6 @@ internal fun SettingsScreen(
         Modifier.widthIn(max = 600.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Browse", style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-        Surface(shape = panelShape, modifier = Modifier.fillMaxWidth()) {
-            SettingSwitch("Unified search", "Search AniWorld, AniLight and Miruro together. Each result shows its source.",
-                unifiedSearch, setUnifiedSearch)
-        }
         Text("Downloads", style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
         Surface(shape = panelShape, modifier = Modifier.fillMaxWidth()) {

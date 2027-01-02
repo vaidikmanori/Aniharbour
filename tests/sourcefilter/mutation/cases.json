@@ -1,0 +1,35 @@
+{
+  "source": "DownloadViewModel.kt",
+  "mutations": [
+    {
+      "name": "default to a single catalogue",
+      "find": "val results: SearchResults = SearchResults(),",
+      "replace": "val results: SearchResults = SearchResults(filter = CatalogueSource.ANIWORLD),",
+      "test": "allIsTheInitialScopeAndEachChipSelectsOneSource"
+    },
+    {
+      "name": "keep showing all rows when selecting a source",
+      "find": "results = results.copy(filter = next)",
+      "replace": "results = results.copy(filter = null)",
+      "test": "allToSingleAndBackReusesResultsAndRoutesTheSelectedTitle"
+    },
+    {
+      "name": "accept taps on hidden results",
+      "find": "if (result !in previous.results.items) return",
+      "replace": "",
+      "test": "allToSingleAndBackReusesResultsAndRoutesTheSelectedTitle"
+    },
+    {
+      "name": "forget the filter when editing the title",
+      "find": "BrowseState(query = value, results = SearchResults(filter = state.sourceFilter))",
+      "replace": "BrowseState(query = value)",
+      "test": "startingWithOneSourceOnlyFetchesMissingCataloguesOnExpansion"
+    },
+    {
+      "name": "skip fetching new sources when expanding to All",
+      "find": "if (next.results.responses.isNotEmpty()) requestMissingSources()",
+      "replace": "",
+      "test": "startingWithOneSourceOnlyFetchesMissingCataloguesOnExpansion"
+    }
+  ]
+}

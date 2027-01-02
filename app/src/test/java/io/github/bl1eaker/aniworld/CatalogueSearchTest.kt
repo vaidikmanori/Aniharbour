@@ -12,7 +12,7 @@ import kotlin.time.Duration.Companion.seconds
 class CatalogueSearchTest {
     private val world = CatalogueSource.ANIWORLD
     private val light = CatalogueSource.ANILIGHT
-    private val unified = BrowseState(query = "Bakuman", unifiedSearch = true)
+    private val unified = BrowseState(query = "Bakuman")
     private val first = AnimeTitle("Bakuman", "https://aniworld.to/anime/stream/bakuman")
     private val second = AnimeTitle("Bakuman", "https://anilist.co/anime/12")
 
@@ -25,10 +25,10 @@ class CatalogueSearchTest {
         override suspend fun episodes(season: AnimeSeason): List<AnimeEpisode> = error("Unexpected episode lookup")
     }
 
-    @Test fun defaultAndSeparateModesQueryOnlyTheSelectedSource() = runBlocking {
-        assertEquals(listOf(world), BrowseState().searchSources)
+    @Test fun defaultIncludesAllAndSingleFilterQueriesOnlyTheSelectedSource() = runBlocking {
+        assertEquals(CatalogueSource.entries, BrowseState().searchSources)
         val separate = unified.forSource(light)
-        assertFalse(separate.unifiedSearch)
+        assertEquals(light, separate.sourceFilter)
         val results = searchCatalogues(separate.query, separate.searchSources) { source ->
             assertEquals(light, source)
             fake { listOf(second) }
@@ -72,7 +72,7 @@ class CatalogueSearchTest {
         }
     }
 
-    @Test fun noMatchesIsDistinctFromTwoFailures() = runBlocking {
+    @Test fun noMatchesIsDistinctFromAllSourcesFailing() = runBlocking {
         val empty = searchCatalogues(unified.query, unified.searchSources) { fake { emptyList() } }.last()
         assertEquals("No titles found. Try another name.", empty.message)
         val failed = searchCatalogues(unified.query, unified.searchSources) {
@@ -91,7 +91,7 @@ class CatalogueSearchTest {
         val aniWorld = selected.open(CatalogueResult(first, world))
         assertEquals(world, aniWorld.source)
         assertTrue(aniWorld.checkedUrls.isEmpty())
-        assertTrue(aniWorld.unifiedSearch)
+        assertNull(aniWorld.sourceFilter)
         assertEquals(CatalogueSource.entries, aniWorld.searchSources)
     }
 }

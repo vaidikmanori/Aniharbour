@@ -16,7 +16,8 @@ class AniLightRepositoryTest {
     @Test fun browseSwitchPreservesQueryAndDropsOldSelections() {
         val state = BrowseState(query = "Sample", title = AnimeTitle("Sample", series),
             busy = true, checkedUrls = setOf("old"), source = light)
-        assertEquals(BrowseState(query = "Sample"), state.forSource(CatalogueSource.ANIWORLD))
+        assertEquals(BrowseState(query = "Sample", results = SearchResults(filter = CatalogueSource.ANIWORLD)),
+            state.forSource(CatalogueSource.ANIWORLD))
     }
 
     @Test fun catalogueAndQueueKeepLanguageAndSourceAcrossRestart() = runBlocking {

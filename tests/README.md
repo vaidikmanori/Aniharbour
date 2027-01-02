@@ -1,6 +1,6 @@
 # Aniharbour feature tests
 
-Gradle discovers feature suites here alongside the existing [app tests](../app/src/test/). Queue cleanup, resume, AniLight verification, Miruro and subtitle export use the [mutation runner](mutate.py).
+Gradle discovers feature suites here alongside the existing [app tests](../app/src/test/). Source filtering, queue cleanup, resume, AniLight verification, Miruro and subtitle export use the [mutation runner](mutate.py).
 
 ## Running the checks
 
@@ -9,6 +9,7 @@ Use the [project build setup](../README.md#build-from-source) with JDK 21. Run G
 ```sh
 ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ./gradlew :app:testDebugUnitTest --tests 'io.github.bl1eaker.aniworld.anilightverification.*'
+python3 tests/mutate.py sourcefilter
 python3 tests/mutate.py resume
 python3 tests/mutate.py queuecleanup
 python3 tests/mutate.py anilightverification
@@ -17,6 +18,23 @@ python3 tests/mutate.py subtitleexport
 ```
 
 The runner tests a temporary project offline, first unchanged and then with one deliberate defect at a time. **KILLED** means the named test caught the defect with an assertion. **MISSED** means it did not. A stale rule, failed build, skipped feature test or unexpected exception fails the run. The score covers only the defects listed in the feature's mutation file.
+
+## Source filter
+
+- [Unit tests](sourcefilter/unit/SourceFilterTest.kt) cover the default All selection, single-source scope, empty results, errors and loading indicators.
+- [Regression tests](sourcefilter/regression/SourceFilterRegressionTest.kt) use local catalogues with the real view model. They check request counts, provider routing, stale taps, delayed responses, and editing a query while a request is pending.
+- [Mutations](sourcefilter/mutation/cases.json) change the default, filter selection, stale result handling, query editing and expansion to All.
+
+### Browse checks
+
+1. On a fresh launch, open **Downloader → Browse**. Check that **All** is selected, including after upgrading from a build with Unified search turned off. The old Settings switch should be absent.
+2. Search for *Bakuman*. Tap **AniWorld**, **AniLight** and **Miruro** in turn, then **All**. Check that the query stays in place, only the chosen source's matches or error appear and the combined ranking returns. Switch while loading and confirm a late response cannot replace an open title.
+3. Select a single source before searching. Check the Search button names that source. Open a title and return to results. Rotate the device and visit Queue, then return to Browse. Check that the filter survives. Force-stop and relaunch to check the All default.
+4. With large text or a narrow display, verify all four options are reachable. Confirm changing a filter leaves existing downloads alone.
+
+**2 January 2027.** On a disposable Android 16 emulator, *Bakuman* returned AniLight and Miruro results and an AniWorld HTTP 403. Selecting each source isolated its results or error. All restored the combined list. The [Miruro filter](../docs/images/source-filter.png) survived opening a title and returning, switching to Queue and back, and rotation. At 1.45× text size the chips wrapped onto two rows. Force-stop and relaunch restored All. Searching Miruro first and expanding to All also worked. A successful live AniWorld result, an in-place upgrade and filtering during an active download remain unchecked in this run.
+
+The offline Gradle run passed 141 tests, including seven source filter tests, and skipped four opt-in checks. The debug APK built. Lint reported zero errors and ten warnings. The source filter suite detected 5/5 mutations and AniLight verification detected 7/7.
 
 ## Miruro
 
@@ -185,7 +203,7 @@ The [experimental browser](../docs/anilight-webview.md) is a manual option when 
 1. On a disposable install, open **Downloader → Browse → AniLight**, search for **Madoka** and select the TV release. A normal response should open episodes directly. An ordinary denial should show an error without a browser action.
 2. When a challenge occurs, tap **Open AniLight · Experimental**. Expect the homepage during release lookup or the verified release address during episode lookup. Check the selected title and domain above the page. Confirm **Reload** only refreshes the site. Rotate the device. Check a previous page with Android Back, then **Close**. From a fresh browser visit with no previous page, Back should close it.
 3. On returning, check that no automatic retry or download starts. Tap **Retry in Aniharbour**. A renewed challenge must leave the website closed. Use **Back to results** and check the list, query and scroll position.
-4. Enable **Settings → Browse → Unified search**. Repeat the flow from the AniLight row. Confirm any AniWorld results remain available.
+4. Tap **All** above the search box. Repeat the flow from the AniLight row. Confirm any AniWorld results remain available.
 5. Check denied permissions, off-site links, pop-ups and failed page loads. Confirm Close remains available. While a transfer runs, open and close the website and verify the queue continues. Record native success, download and playback separately. Omit credentials, signed addresses and page contents from diagnostics.
 
 ### Verification record · 29 December 2026

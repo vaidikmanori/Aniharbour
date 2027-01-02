@@ -44,7 +44,7 @@ internal fun DownloaderScreen(
     select: (EpisodeChoice) -> Unit,
     editQuery: (String) -> Unit,
     search: () -> Unit,
-    switchSource: (CatalogueSource) -> Unit,
+    switchSource: (CatalogueSource?) -> Unit,
     openTitle: (CatalogueResult) -> Unit,
     openSeason: (AnimeSeason) -> Unit,
     openAniLight: () -> Unit,
@@ -97,7 +97,7 @@ internal fun DownloaderScreen(
         }
         when (tab) {
             DownloadTab.Browse -> {
-                if (!browse.unifiedSearch) SourcePicker(browse.source) {
+                if (browse.title == null) SourcePicker(browse.sourceFilter) {
                     focus.clearFocus()
                     switchSource(it)
                 }

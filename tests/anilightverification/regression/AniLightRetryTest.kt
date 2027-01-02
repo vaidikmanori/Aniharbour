@@ -16,7 +16,7 @@ import org.junit.Test
 class AniLightRetryTest {
     private val light = FakeCatalogue()
     private val world = FakeCatalogue()
-    private val model = DownloadViewModel(unifiedSearch = true, aniWorld = world, aniLight = light, miruro = FakeCatalogue())
+    private val model = DownloadViewModel(aniWorld = world, aniLight = light, miruro = FakeCatalogue())
     private val state get() = model.browse.value
 
     @Before fun setup() = Dispatchers.setMain(StandardTestDispatcher())
@@ -53,7 +53,7 @@ class AniLightRetryTest {
         model.backToResults()
         assertEquals("Madoka", state.query)
         assertEquals(results, state.results)
-        assertTrue(state.unifiedSearch)
+        assertNull(state.sourceFilter)
     }
 
     @Test fun episodeChallengeRetriesTheKnownReleaseWithoutMatchingAgain() = runTest {

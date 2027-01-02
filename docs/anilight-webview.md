@@ -46,7 +46,7 @@ flowchart TD
 
 ### 1. Select a release
 
-Open **Downloader → Browse**, search for **Madoka** and tap the AniLight result. This works the same way with separate sources and unified search. Aniharbour keeps the query, results, scroll position and selected release while you browse.
+Open **Downloader → Browse**, search for **Madoka** and tap the AniLight result. The result is available under the **All** and **AniLight** filters when AniList returns a match. Aniharbour keeps the query, results, scroll position and selected release while you browse.
 
 If episodes load normally, skip the browser entirely. The user can tap one episode or check several, choose an available English Sub or English Dub version, and confirm. A successful download moves from **Queue** to **Library**. Live AniLight download and offline playback still need verification.
 

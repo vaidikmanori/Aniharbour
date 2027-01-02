@@ -29,12 +29,14 @@ data class BrowseState(
     val selectedEpisode: AnimeEpisode? = null,
     val checkedUrls: Set<String> = emptySet(),
     val source: CatalogueSource = CatalogueSource.ANIWORLD,
-    val unifiedSearch: Boolean = false,
     val verificationPage: String? = null,
 ) {
-    val searchSources get() = if (unifiedSearch) CatalogueSource.entries else listOf(source)
+    val sourceFilter get() = results.filter
+    val searchSources get() = sourceFilter?.let { listOf(it) } ?: CatalogueSource.entries
 
-    fun forSource(next: CatalogueSource) = BrowseState(query = query, source = next)
+    fun forSource(next: CatalogueSource?) = BrowseState(
+        query = query, results = results.copy(filter = next),
+    )
 
     fun open(result: CatalogueResult) = copy(
         source = result.source, title = result.title, busy = true, message = "", verificationPage = null,
@@ -52,7 +54,6 @@ data class BrowseState(
 }
 
 class DownloadViewModel(
-    unifiedSearch: Boolean = false,
     private val aniWorld: AnimeCatalogue = CatalogueRepository(),
     private val aniLight: AnimeCatalogue = AniLightRepository(),
     private val miruro: AnimeCatalogue = MiruroRepository(),
@@ -62,51 +63,61 @@ class DownloadViewModel(
         CatalogueSource.ANILIGHT -> aniLight
         CatalogueSource.MIRURO -> miruro
     }
-    private var searchJob: Job? = null
+    private val searchJobs = mutableListOf<Job>()
     private var browseJob: Job? = null
     private var lookupJob: Job? = null
     // Keep a pasted link in memory while a catalogue episode uses the language dialog.
     private var linkDraft = ""
     private val mutableState = MutableStateFlow(LookupState())
     val state = mutableState.asStateFlow()
-    private val mutableBrowse = MutableStateFlow(BrowseState(unifiedSearch = unifiedSearch))
+    private val mutableBrowse = MutableStateFlow(BrowseState())
     val browse = mutableBrowse.asStateFlow()
+
+    private fun cancelSearch() {
+        searchJobs.forEach { it.cancel() }
+        searchJobs.clear()
+    }
 
     fun editQuery(value: String) {
         val state = mutableBrowse.value
-        searchJob?.cancel()
+        cancelSearch()
         browseJob?.cancel()
-        mutableBrowse.value = BrowseState(query = value, source = state.source, unifiedSearch = state.unifiedSearch)
+        mutableBrowse.value = BrowseState(query = value, results = SearchResults(filter = state.sourceFilter))
     }
 
-    fun switchSource(source: CatalogueSource) {
+    fun switchSource(source: CatalogueSource?) {
         val previous = mutableBrowse.value
-        if (previous.source == source) return
-        changeSearchMode(previous.forSource(source))
-    }
-
-    fun setUnifiedSearch(enabled: Boolean) {
-        val previous = mutableBrowse.value
-        if (previous.unifiedSearch == enabled) return
-        changeSearchMode(previous.forSource(previous.source).copy(unifiedSearch = enabled))
-    }
-
-    private fun changeSearchMode(next: BrowseState) {
-        searchJob?.cancel()
+        if (previous.sourceFilter == source) return
         browseJob?.cancel()
-        if (mutableBrowse.value.selectedEpisode != null) changeEpisode()
+        if (previous.selectedEpisode != null) changeEpisode()
+        val next = previous.forSource(source)
         mutableBrowse.value = next
-        if (next.query.trim().length in 2..100) search()
+        if (next.results.responses.isNotEmpty()) requestMissingSources()
     }
 
     fun search() {
-        val request = mutableBrowse.value
-        searchJob?.cancel()
-        mutableBrowse.value = request.copy(results = SearchResults(busy = true))
-        searchJob = viewModelScope.launch {
-            searchCatalogues(request.query, request.searchSources, ::catalogue).collect { results ->
-                // A second source may return after the user opened a title from the first.
-                mutableBrowse.value = mutableBrowse.value.copy(results = results)
+        val state = mutableBrowse.value
+        if (state.query.trim().length !in 2..100) return
+        cancelSearch()
+        mutableBrowse.value = state.copy(results = SearchResults(filter = state.sourceFilter))
+        requestMissingSources()
+    }
+
+    private fun requestMissingSources() {
+        val state = mutableBrowse.value
+        val previous = state.results.responses
+        val missing = state.searchSources.filter { source -> previous.none { it.source == source } }
+        if (missing.isEmpty()) return
+        val pending = previous + missing.map { SourceResults(it, loading = true) }
+        mutableBrowse.value = state.copy(results = state.results.copy(responses = pending))
+        searchJobs += viewModelScope.launch {
+            searchCatalogues(state.query, missing, ::catalogue).collect { response ->
+                ensureActive()
+                val current = mutableBrowse.value
+                val updated = current.results.responses.map { old ->
+                    response.responses.firstOrNull { it.source == old.source } ?: old
+                }.sortedBy { it.source.ordinal }
+                mutableBrowse.value = current.copy(results = current.results.copy(responses = updated))
             }
         }
     }

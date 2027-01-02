@@ -1,16 +1,16 @@
 # Aniharbour branch guide
 
-The two work branches share a starting point on `main` at `85f86e8` and this guide. You can review either branch independently.
+Use `main` for the current app and verification instructions. It includes the experimental AniLight browser, the feature test layout and queue cleanup. The original work branches predate resumable transfers, Miruro and subtitle export.
 
 | Branch | Purpose | Start here |
 | --- | --- | --- |
-| `main` | Shared baseline for the Android app. At the split it included unified search and cached posters. | `README.md` |
-| `feature/anilight-webview` | Experimental AniLight browsing after a confirmed challenge, with independent manual retry. | `docs/anilight-webview.md` |
-| `test/unit-regression-mutation` | Maintain the feature test layout, Gradle test discovery and mutation runner. Queue cleanup is the first working example. | `tests/README.md` |
+| `main` | Current Android app and all six feature test suites. | [App guide](../README.md) |
+| `feature/anilight-webview` | Experimental AniLight browsing and manual retry, merged into `main` at `c32bc68`. | [AniLight browser](anilight-webview.md) |
+| `test/unit-regression-mutation` | Original test layout, mutation runner and queue cleanup example. The branch has separate history. These features are present on `main`. | [Feature tests](../tests/README.md) |
 
 ## Read either document without switching branches
 
-Run these commands from the repository root. They read committed files and leave local edits in place.
+To compare the original guides with the current versions linked above, run these commands from the repository root. They leave local edits in place.
 
 ```sh
 git show feature/anilight-webview:docs/anilight-webview.md
@@ -41,7 +41,7 @@ The testing branch includes **Remove** and **Clear stopped** because the tests e
 | `regression/` | Does a specific failure stay fixed? | A new failure survives a confirmation dialog opened earlier. |
 | `mutation/` | Would the tests catch a deliberate defect? | Ignoring the selected IDs must fail the named test. |
 
-Keep each feature, its tests and its guide update together. Use the testing branch for changes to the shared test setup. Run these checks on the testing branch with JDK 21 and the Android SDK configured.
+Keep each feature, its tests and its guide update together. With JDK 21 and the Android SDK configured, run Gradle first and then the affected mutation suite. For example, to check queue cleanup on the current app, run
 
 ```sh
 ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug

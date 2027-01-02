@@ -13,7 +13,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.core.content.edit
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.imageLoader
@@ -34,11 +33,8 @@ class MainActivity : ComponentActivity() {
         val chooseDownloadFolder = registerForActivityResult(
             ActivityResultContracts.OpenDocumentTree(),
         ) { uri -> uri?.let(recovery::connect) }
-        val settings = getSharedPreferences("browse_settings", MODE_PRIVATE)
         setContent {
-            val model = viewModel {
-                DownloadViewModel(settings.getBoolean("unified_search", false))
-            }
+            val model = viewModel<DownloadViewModel>()
             val lookup by model.state.collectAsState()
             val browse by model.browse.collectAsState()
             val downloads by queue.entries.collectAsState()
@@ -55,10 +51,6 @@ class MainActivity : ComponentActivity() {
                     ::removeStopped, ::openVideo, ::shareVideo, ::deleteVideo,
                     { chooseDownloadFolder.launch(null) }, recovery::refresh, thumbnails::load,
                     parallel, queue::setParallelDownloads, posterCache, subtitleSettings, queue::setSubtitleSettings,
-                    setUnifiedSearch = { enabled ->
-                        settings.edit { putBoolean("unified_search", enabled) }
-                        model.setUnifiedSearch(enabled)
-                    },
                 )
             }
         }

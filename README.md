@@ -10,7 +10,7 @@ I just wanted an Android app that could download videos from AniWorld. It spiral
 
 ## Sources
 
-Open **Downloader → Browse** to search AniWorld by default. Tap **AniLight** or **Miruro** to switch sources, or turn on [Unified search](#unified-search) to see all three in one list.
+Open **Downloader → Browse**. [Filter by source](#filter-by-source) using **All** (the default), **AniWorld**, **AniLight** or **Miruro**.
 
 | Source | How to use it | Available versions |
 | --- | --- | --- |
@@ -29,24 +29,26 @@ If opening an AniLight result shows **Browser verification required**, tap **Ope
 
 ### Search posters
 
-Posters load as you scroll in both separate and unified search. If a poster is missing or still loading, the title’s first letter appears in its place. You can tap the row right away. AniWorld may need an extra title-page request to find the artwork. AniLight uses covers supplied by AniList.
+Posters load as you scroll through results. If a poster is missing or still loading, the title’s first letter appears in its place. You can tap the row right away. AniWorld may need an extra title-page request to find the artwork. AniLight uses covers supplied by AniList. Miruro uses supported AniList covers found in its search results.
 
 **Settings → Storage → Clear poster cache** removes cached artwork and cover lookups. The cache uses up to 100 MiB of private disk space. Clearing it leaves saved videos and the download queue intact. Searching still requires a connection after restarting the app.
 
-### Unified search
+### Filter by source
 
-Turn on **Settings → Browse → Unified search**. Aniharbour remembers this setting after you close the app. In **Downloader → Browse**, enter a title once and tap **Search all sources**.
+Enter a title and tap **Search all sources**. Tap a source above the search box to see only its matches. For example, after searching for *Bakuman*, tap **Miruro** to narrow the list, then **All** to restore it. You can switch while results are still loading.
+
+To search just one catalogue, select it before submitting the title. Switching filters reuses results for the current search and requests only missing sources. Tap Search again to refresh the selected sources.
 
 Results appear as each source responds. If several list the same title, look for the source badge and tap the row you want. For example, the AniWorld result for *Bakuman* opens a season picker, while the AniLight result opens the episodes for that release. If one source fails, you can still open results from the others.
 
 <details>
-  <summary>See both Bakuman results on Android 16</summary>
+  <summary>See Bakuman results filtered to Miruro on Android 16</summary>
   <p align="center">
-    <img src="docs/images/unified-search.png" width="320" alt="Bakuman search results with posters on the left and AniWorld and AniLight badges on the right">
+    <img src="docs/images/source-filter.png" width="320" alt="All, AniWorld, AniLight and Miruro filters above Bakuman search results with Miruro selected">
   </p>
 </details>
 
-Turn off **Unified search** to bring back the source buttons. Switching sources or changing the layout repeats a valid search and clears episode selections. Downloads already in the queue keep their original source.
+Your filter stays selected when you open a title, return to results or change the query. A fresh launch starts on **All**. This replaces the previous Unified search switch in Settings. Queued downloads keep their original source.
 
 ## Download an episode or a season
 
@@ -120,15 +122,16 @@ For command-line builds, set `ANIWORLD_RELEASE_STORE_FILE`, `ANIWORLD_RELEASE_ST
 ./gradlew :app:testDebugUnitTest :app:lintDebug
 ```
 
-See the [feature test guide](tests/README.md) for mutation suites and device checks. The default tests use local fixtures. To check AniLight against the live services, run the following in a POSIX shell. This checks search, release lookup, episode listing, and English Sub resolution without saving a video.
+The default tests use local fixtures. See the [feature test guide](tests/README.md) for mutation suites and device checks. To check a live source, run its command in a POSIX shell. AniLight checks search through English Sub resolution. [Miruro](tests/README.md#miruro) checks for a matching playlist and English dialogue captions. Neither check saves a video.
 
 ```sh
 CHECK_ANILIGHT=1 ./gradlew :app:testDebugUnitTest --tests '*AniLightLiveTest' --rerun-tasks
+CHECK_MIRURO=1 ./gradlew :app:testDebugUnitTest --tests '*MiruroLiveTest' --rerun-tasks
 ```
 
 ## Reporting issues
 
-Include your Android version, app version, source, and steps to reproduce the problem. For search issues, include the query, whether **Unified search** was on, and which source showed an error. For playback issues, include the episode, language, player, and timestamp. Remove signed media links, session tokens, and personal information from any logs or screenshots.
+Include your Android version, app version, source, and steps to reproduce the problem. For search issues, include the query, the selected source filter, and which source showed an error. For playback issues, include the episode, language, player, and timestamp. Remove signed media links, session tokens, and personal information from any logs or screenshots.
 
 ## Credits
 
